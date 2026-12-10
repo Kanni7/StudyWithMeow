@@ -165,7 +165,7 @@ Until payments exist, you can give an account a plan by hand: sign in once, open
 
 There is no framework and no bundler. The browser loads the compiled ES modules from `js/` directly, and `js/` is git-ignored.
 
-**Outfit art still needed:** Cozy scarf, Sage beanie and Daisy crown read from `assets/cat-mochi-wardrobe.webp`, `cat-luna-wardrobe.webp` and `cat-pip-wardrobe.webp`, which are not in the repository yet. Each is a sprite sheet of 3 columns (scarf, beanie, daisy crown) by 2 rows (resting on top, studying below). Until a kitten's sheet exists, the wardrobe hides those three outfits for that kitten.
+**Outfit sprites:** Cozy scarf, Sage beanie and Daisy crown come from `assets/cat-mochi-wardrobe.webp`, `cat-luna-wardrobe.webp` and `cat-pip-wardrobe.webp`. Each is a 1536×1024 sprite sheet of 3 columns (scarf, beanie, daisy crown) by 2 rows (resting on top, studying below). If a kitten's sheet is missing, the wardrobe hides those three outfits for that kitten.
 
 ## Deployment
 
