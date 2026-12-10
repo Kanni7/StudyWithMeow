@@ -1,6 +1,6 @@
 // @ts-check
 // The account backend behind /api/study?action=... (see api/study.js).
-// It checks Google sign-ins with Firebase Auth and keeps one Firestore document per account in `members/{uid}`:
+// It checks Firebase ID tokens from Google sign-in and keeps one Firestore document per account in `members/{uid}`:
 //   {email, plan: 'free' | 'kitten' | 'scholar', createdAt, backup?, backupAt?}
 // Payments (subscribe, verify, cancel) and shared rooms (group) are not built yet and answer 503.
 //
@@ -10,8 +10,10 @@
 //   FIREBASE_APP_ID           appId from the Firebase web app config.
 //   FIREBASE_AUTH_DOMAIN      Optional. Defaults to <project-id>.firebaseapp.com.
 import {initializeApp, getApps, cert} from 'firebase-admin/app';
-import {getAuth} from 'firebase-admin/auth';
 import {initializeFirestore, FieldValue} from 'firebase-admin/firestore';
+import {createRemoteJWKSet, jwtVerify} from 'jose';
+// firebase-admin/auth is avoided on purpose: its jwks-rsa dependency require()s the ES-module-only jose,
+// which Vercel's Node runtime refuses (ERR_REQUIRE_ESM). Tokens are checked with jose directly instead.
 
 /** @typedef {'free' | 'kitten' | 'scholar'} PlanId */
 /** @type {Record<PlanId, number>} */
@@ -42,7 +44,7 @@ function readServiceAccount() {
   }
 }
 
-/** @type {{ready: boolean, firebaseConfig?: object, db?: FirebaseFirestore.Firestore} | undefined} */
+/** @type {{ready: boolean, projectId?: string, firebaseConfig?: object, db?: FirebaseFirestore.Firestore} | undefined} */
 let setup;
 function connect() {
   if (setup) return setup;
@@ -57,23 +59,46 @@ function connect() {
     const authDomain = (process.env.FIREBASE_AUTH_DOMAIN || '').trim() || `${account.project_id}.firebaseapp.com`;
     // preferRest skips the gRPC channel setup, which keeps serverless cold starts short.
     const db = initializeFirestore(app, {preferRest: true});
-    return (setup = {ready: true, db, firebaseConfig: {apiKey, authDomain, projectId: account.project_id, appId}});
+    return (setup = {ready: true, db, projectId: account.project_id, firebaseConfig: {apiKey, authDomain, projectId: account.project_id, appId}});
   } catch (error) {
     console.error('Accounts are off: the Firebase service account could not be used.', error);
     return (setup = {ready: false});
   }
 }
 
-/** @param {Request} request */
-async function signedInUser(request) {
+// Google's public keys for Firebase ID tokens. jose caches them and refetches when a token names a new key.
+const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
+
+class InvalidToken extends Error {}
+
+/**
+ * Checks a Firebase ID token the way Firebase documents for third-party JWT libraries:
+ * an RS256 signature from Google's keys, this project as audience and issuer, an unexpired token, and a user id.
+ * @param {string} token @param {string} projectId @param {Parameters<typeof jwtVerify>[1]} keys
+ */
+export async function verifyFirebaseToken(token, projectId, keys = firebaseKeys) {
+  try {
+    const {payload} = await jwtVerify(token, keys, {algorithms: ['RS256'], audience: projectId, issuer: `https://securetoken.google.com/${projectId}`, clockTolerance: 5});
+    if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) throw new InvalidToken('The token has no user id.');
+    if (typeof payload.auth_time !== 'number' || payload.auth_time > Date.now() / 1000 + 5) throw new InvalidToken('The token has no valid sign-in time.');
+    return {uid: payload.sub, email: payload.email_verified === true && typeof payload.email === 'string' ? payload.email.toLowerCase() : ''};
+  } catch (error) {
+    // Every jose error code means a bad token, except failing to fetch or read Google's keys, which is our problem.
+    const code = /** @type {any} */ (error)?.code;
+    const keysUnavailable = ['ERR_JWKS_TIMEOUT', 'ERR_JWKS_INVALID', 'ERR_JOSE_GENERIC'].includes(code);
+    const joseError = typeof code === 'string' && (code.startsWith('ERR_JOSE') || code.startsWith('ERR_JW'));
+    if (error instanceof InvalidToken || (joseError && !keysUnavailable)) {
+      throw new HttpError(401, 'Your sign-in has expired. Please sign in again.', 'SIGN_IN_EXPIRED');
+    }
+    throw error;
+  }
+}
+
+/** @param {Request} request @param {string} projectId */
+async function signedInUser(request, projectId) {
   const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') || '')?.[1];
   if (!token) throw new HttpError(401, 'Please sign in first.', 'SIGN_IN_REQUIRED');
-  try {
-    const user = await getAuth().verifyIdToken(token);
-    return {uid: user.uid, email: user.email_verified && user.email ? user.email.toLowerCase() : ''};
-  } catch {
-    throw new HttpError(401, 'Your sign-in has expired. Please sign in again.', 'SIGN_IN_EXPIRED');
-  }
+  return verifyFirebaseToken(token, projectId);
 }
 
 /** Loads the account's document, creating it on first sign-in. @param {FirebaseFirestore.Firestore} db @param {{uid: string, email: string}} user */
@@ -138,14 +163,14 @@ export async function handle(request) {
       console.warn('client-error', JSON.stringify({stage: safeCode(body.stage), code: safeCode(body.code), plan: safeCode(body.plan)}));
       return new Response(null, {status: 204});
     }
-    const {ready, db, firebaseConfig} = connect();
+    const {ready, db, projectId, firebaseConfig} = connect();
     if (action === 'config') return json({accountsReady: ready, paymentsReady: false, testMode: false, ...(firebaseConfig && {firebaseConfig})});
     if (['subscribe', 'verify', 'cancel'].includes(action)) throw new HttpError(503, 'Payments are not set up yet. Your free desk still works.', 'PAYMENTS_UNAVAILABLE');
     if (action === 'group') throw new HttpError(503, 'Shared study rooms are not available yet.', 'ROOMS_UNAVAILABLE');
     if (action !== 'me' && action !== 'state') throw new HttpError(404, 'Unknown action.', 'UNKNOWN_ACTION');
-    if (!ready || !db) throw new HttpError(503, 'Accounts are not set up yet.', 'ACCOUNTS_UNAVAILABLE');
+    if (!ready || !db || !projectId) throw new HttpError(503, 'Accounts are not set up yet.', 'ACCOUNTS_UNAVAILABLE');
 
-    const user = await signedInUser(request);
+    const user = await signedInUser(request, projectId);
     const {ref, record} = await loadMember(db, user);
     const plan = planOf(record);
     if (action === 'me') return json({plan});
