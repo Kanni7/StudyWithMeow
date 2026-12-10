@@ -34,18 +34,43 @@ const json = (/** @type {object} */ body, status = 200) => Response.json(body, {
 /** Reads a setting, dropping whitespace and one pair of surrounding quotes pasted along with it. @param {string} name */
 const setting = name => (process.env[name] || '').trim().replace(/^(['"])([\s\S]*)\1$/, '$2').trim();
 
+/** Parses the key file JSON, pasted as is or base64-encoded. @param {string} raw */
+function parseKeyFile(raw) {
+  if (!raw.startsWith('{')) return JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    // Some forms save the file's line breaks as the two characters \n. In Google's key files a real line break is always
+    // followed by two spaces and a quote, or by the closing }, which never happens inside private_key, so only those are restored.
+    if (!raw.includes('\\n')) throw error;
+    return JSON.parse(raw.replace(/(?:\\n)+$/, '').replace(/\\n(?=  "|}$)/g, '\n'));
+  }
+}
+
+/** Explains why the key file could not be read, from its shape only, so nothing secret is repeated. @param {string} raw */
+function keyFileProblem(raw) {
+  if (!raw.includes('private_key') && /firebaseConfig|apiKey|authDomain/.test(raw)) {
+    return 'FIREBASE_SERVICE_ACCOUNT holds the web app config. It needs the service account key file instead: Project settings > Service accounts > Generate new private key.';
+  }
+  if (/^-----BEGIN/.test(raw)) return 'FIREBASE_SERVICE_ACCOUNT holds only the private key. Paste the whole key file, from { to }.';
+  if (!raw.startsWith('{')) return 'FIREBASE_SERVICE_ACCOUNT should start with {. Open the key file in Notepad and paste everything in it.';
+  if (!raw.endsWith('}')) return 'FIREBASE_SERVICE_ACCOUNT looks cut off: it should end with }. Paste the whole key file.';
+  return 'FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole service account key file, from { to }, without changing it.';
+}
+
 /** @returns {{account?: any, problem?: string}} */
 function readServiceAccount() {
   const raw = setting('FIREBASE_SERVICE_ACCOUNT');
   if (!raw) return {problem: 'FIREBASE_SERVICE_ACCOUNT is not set.'};
   let account;
   try {
-    account = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
+    account = parseKeyFile(raw);
   } catch {
-    return {problem: 'FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole service account key file, from { to }.'};
+    return {problem: keyFileProblem(raw)};
   }
   // Keys pasted through some dashboards arrive with literal "\n" sequences instead of newlines.
   if (typeof account?.private_key === 'string') account.private_key = account.private_key.replace(/\\n/g, '\n');
+  if (!account?.private_key && account?.apiKey) return {problem: keyFileProblem(raw)};
   if (!account?.project_id || !account.client_email || !account.private_key) {
     return {problem: 'FIREBASE_SERVICE_ACCOUNT is missing project_id, client_email or private_key. Use the key from Project settings > Service accounts.'};
   }
