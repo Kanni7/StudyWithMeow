@@ -31,38 +31,49 @@ class HttpError extends Error {
 
 const json = (/** @type {object} */ body, status = 200) => Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});
 
+/** Reads a setting, dropping whitespace and one pair of surrounding quotes pasted along with it. @param {string} name */
+const setting = name => (process.env[name] || '').trim().replace(/^(['"])([\s\S]*)\1$/, '$2').trim();
+
+/** @returns {{account?: any, problem?: string}} */
 function readServiceAccount() {
-  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-  if (!raw) return null;
+  const raw = setting('FIREBASE_SERVICE_ACCOUNT');
+  if (!raw) return {problem: 'FIREBASE_SERVICE_ACCOUNT is not set.'};
+  let account;
   try {
-    const account = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
-    // Keys pasted through some dashboards arrive with literal "\n" sequences instead of newlines.
-    if (typeof account.private_key === 'string') account.private_key = account.private_key.replace(/\\n/g, '\n');
-    return account.project_id && account.client_email && account.private_key ? account : null;
+    account = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
   } catch {
-    return null;
+    return {problem: 'FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole service account key file, from { to }.'};
   }
+  // Keys pasted through some dashboards arrive with literal "\n" sequences instead of newlines.
+  if (typeof account?.private_key === 'string') account.private_key = account.private_key.replace(/\\n/g, '\n');
+  if (!account?.project_id || !account.client_email || !account.private_key) {
+    return {problem: 'FIREBASE_SERVICE_ACCOUNT is missing project_id, client_email or private_key. Use the key from Project settings > Service accounts.'};
+  }
+  return {account};
 }
 
-/** @type {{ready: boolean, projectId?: string, firebaseConfig?: object, db?: FirebaseFirestore.Firestore} | undefined} */
+/** @type {{ready: boolean, problems?: string[], projectId?: string, firebaseConfig?: object, db?: FirebaseFirestore.Firestore} | undefined} */
 let setup;
+/** @returns {NonNullable<typeof setup>} */
 function connect() {
   if (setup) return setup;
-  const account = readServiceAccount();
-  const apiKey = (process.env.FIREBASE_API_KEY || '').trim(), appId = (process.env.FIREBASE_APP_ID || '').trim();
-  if (!account || !apiKey || !appId) {
-    console.warn('Accounts are off: set FIREBASE_SERVICE_ACCOUNT, FIREBASE_API_KEY and FIREBASE_APP_ID.');
-    return (setup = {ready: false});
+  const {account, problem} = readServiceAccount();
+  const apiKey = setting('FIREBASE_API_KEY'), appId = setting('FIREBASE_APP_ID');
+  // Names only, never values, so the config response can say what to fix without leaking anything.
+  const problems = [problem, !apiKey && 'FIREBASE_API_KEY is not set.', !appId && 'FIREBASE_APP_ID is not set.'].filter(p => typeof p === 'string');
+  if (problems.length) {
+    console.warn('Accounts are off:', problems.join(' '));
+    return (setup = {ready: false, problems});
   }
   try {
     const app = getApps()[0] || initializeApp({credential: cert(account), projectId: account.project_id});
-    const authDomain = (process.env.FIREBASE_AUTH_DOMAIN || '').trim() || `${account.project_id}.firebaseapp.com`;
+    const authDomain = setting('FIREBASE_AUTH_DOMAIN') || `${account.project_id}.firebaseapp.com`;
     // preferRest skips the gRPC channel setup, which keeps serverless cold starts short.
     const db = initializeFirestore(app, {preferRest: true});
     return (setup = {ready: true, db, projectId: account.project_id, firebaseConfig: {apiKey, authDomain, projectId: account.project_id, appId}});
   } catch (error) {
     console.error('Accounts are off: the Firebase service account could not be used.', error);
-    return (setup = {ready: false});
+    return (setup = {ready: false, problems: ['Firebase rejected the service account key. Generate a new key and paste it into FIREBASE_SERVICE_ACCOUNT.']});
   }
 }
 
@@ -163,8 +174,8 @@ export async function handle(request) {
       console.warn('client-error', JSON.stringify({stage: safeCode(body.stage), code: safeCode(body.code), plan: safeCode(body.plan)}));
       return new Response(null, {status: 204});
     }
-    const {ready, db, projectId, firebaseConfig} = connect();
-    if (action === 'config') return json({accountsReady: ready, paymentsReady: false, testMode: false, ...(firebaseConfig && {firebaseConfig})});
+    const {ready, problems, db, projectId, firebaseConfig} = connect();
+    if (action === 'config') return json({accountsReady: ready, paymentsReady: false, testMode: false, ...(firebaseConfig && {firebaseConfig}), ...(problems && {setupProblems: problems})});
     if (['subscribe', 'verify', 'cancel'].includes(action)) throw new HttpError(503, 'Payments are not set up yet. Your free desk still works.', 'PAYMENTS_UNAVAILABLE');
     if (action === 'group') throw new HttpError(503, 'Shared study rooms are not available yet.', 'ROOMS_UNAVAILABLE');
     if (action !== 'me' && action !== 'state') throw new HttpError(404, 'Unknown action.', 'UNKNOWN_ACTION');
