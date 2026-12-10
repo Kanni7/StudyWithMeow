@@ -8,9 +8,9 @@
 
 An aesthetic study timer, calm music, beautiful wallpapers, a little task list, and a kitten you can name.
 
-[**studywithcat.online**](https://studywithcat.online) ·
-[Help](https://studywithcat.online/help/) ·
-[Privacy](https://studywithcat.online/privacy/)
+[**studywithmeow-rho.vercel.app**](https://studywithmeow-rho.vercel.app) ·
+[Help](https://studywithmeow-rho.vercel.app/help/) ·
+[Privacy](https://studywithmeow-rho.vercel.app/privacy/)
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)
 ![No framework](https://img.shields.io/badge/framework-none-f5e6dc)
@@ -165,6 +165,8 @@ Until payments exist, you can give an account a plan by hand: sign in once, open
 
 There is no framework and no bundler. The browser loads the compiled ES modules from `js/` directly, and `js/` is git-ignored.
 
+**Outfit art still needed:** Cozy scarf, Sage beanie and Daisy crown read from `assets/cat-mochi-wardrobe.webp`, `cat-luna-wardrobe.webp` and `cat-pip-wardrobe.webp`, which are not in the repository yet. Each is a sprite sheet of 3 columns (scarf, beanie, daisy crown) by 2 rows (resting on top, studying below). Until a kitten's sheet exists, the wardrobe hides those three outfits for that kitten.
+
 ## Deployment
 
 The site is deployed on [Vercel](https://vercel.com). `vercel.json` runs `npm run build` and serves the project root, and Vercel turns `api/study.js` into the `/api/study` function.
@@ -177,6 +179,6 @@ Without the Firebase variables, the free study desk still works fully and sign-i
 
 ## Privacy
 
-Your tasks, settings and study totals stay in your browser. Music files you choose are played locally and are never uploaded. See the [privacy page](https://studywithcat.online/privacy/) for details.
+Your tasks, settings and study totals stay in your browser. Music files you choose are played locally and are never uploaded. See the [privacy page](https://studywithmeow-rho.vercel.app/privacy/) for details.
 
 <div align="center"><sub>Made for slow mornings & small victories. 🐾</sub></div>

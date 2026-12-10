@@ -55,7 +55,10 @@ function openDialog(dialog: HTMLDialogElement){all<HTMLDialogElement>('dialog[op
 function showTool(tool: string,preserveDraft=false){activeTab=tool;updateAccess();if(tool==='customize'){if(!preserveDraft){$<HTMLInputElement>('#club-cat-id').value=data.style.catId;$<HTMLInputElement>('#club-outfit').value=data.style.outfit;}updateWardrobe();}openDialog($<HTMLDialogElement>(`#club-${tool}-dialog`));if(tool==='together')restoreGroup();}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch{message('This browser could not save your cat club. Please keep this tab open.');}}
 function requireFeature(feature: Feature){if(hasFeature(effective(),feature))return true;openDialog($<HTMLDialogElement>('#club-plans'));return false;}
-function styleCat(){window.dispatchEvent(new CustomEvent('cat-style-change',{detail:canWear(wardrobePlan(),data.style)?normalizeStyle(data.style):{catId:'mochi',outfit:'none'}}));}
+// Outfit art that cannot load (a wardrobe sheet that is not in assets/ yet) is hidden rather than shown as a blank tile or a blank cat.
+const missingArt=new Set<string>(),checkedArt=new Set<string>();
+function checkArt(asset: string){if(checkedArt.has(asset))return;checkedArt.add(asset);const image=new Image();image.onerror=()=>{missingArt.add(asset);updateWardrobe();styleCat();};image.src=`assets/${asset}`;}
+function styleCat(){let style: CatStyle=canWear(wardrobePlan(),data.style)?normalizeStyle(data.style):{catId:'mochi',outfit:'none'};const asset=wardrobeFrame(style).asset;checkArt(asset);if(missingArt.has(asset))style={...style,outfit:'none'};window.dispatchEvent(new CustomEvent('cat-style-change',{detail:style}));}
 function updateAccess(){
  $('#club-plan').textContent=preview?'SCHOLAR CAT · PREVIEW':`${PLANS[plan]?.name||'Study Buddy'}${plan==='free'?' · FREE':''}`;
  $('#club-plan').classList.toggle('club-preview',preview);$('#club-preview-stop').hidden=!preview;
@@ -83,14 +86,17 @@ $('#club-preview-stop').addEventListener('click',()=>{preview=false;if(review){c
 $('#club-style-save').addEventListener('click',()=>{const next=normalizeStyle({catId:$<HTMLInputElement>('#club-cat-id').value,outfit:$<HTMLInputElement>('#club-outfit').value});if(!canWear(wardrobePlan(),next))return openDialog($<HTMLDialogElement>('#club-plans'));data.style=next;persist();styleCat();$<HTMLDialogElement>('#club-customize-dialog').close();window.dispatchEvent(new CustomEvent('cat-reaction',{detail:{event:'encourage'}}));message(`${CATS[data.style.catId].name} is ready to study with you.`);});
 $<HTMLInputElement>('#club-cat-id').value=data.style.catId;$<HTMLInputElement>('#club-outfit').value=data.style.outfit;
 function updateWardrobe(){
- const style=normalizeStyle({catId:$<HTMLInputElement>('#club-cat-id').value,outfit:$<HTMLInputElement>('#club-outfit').value}),cat=CATS[style.catId],selected=style.outfit;
+ const style=normalizeStyle({catId:$<HTMLInputElement>('#club-cat-id').value,outfit:$<HTMLInputElement>('#club-outfit').value}),cat=CATS[style.catId];
+ const artMissing=(outfit: OutfitId)=>{const asset=wardrobeFrame({catId:style.catId,outfit}).asset;checkArt(asset);return missingArt.has(asset);};
+ if(artMissing(style.outfit)){style.outfit='none';$<HTMLInputElement>('#club-outfit').value='none';}
+ const selected=style.outfit;
  const paint=(element: HTMLElement,outfit: OutfitId)=>{const sprite=wardrobeFrame({catId:style.catId,outfit});element.dataset.outfit=outfit;element.style.backgroundImage=`url('assets/${sprite.asset}')`;element.style.backgroundPosition=`${sprite.frame%3*50}% ${Math.floor(sprite.frame/3)*100}%`;};
  paint($('#wardrobe-preview'),selected);$('#wardrobe-preview').setAttribute('aria-label',`${cat.name} · ${OUTFITS[selected].name}`);$('#wardrobe-caption').textContent=`${cat.name} · ${cat.description}`;
  const allowed=canWear(wardrobePlan(),style);$('#club-style-save').textContent=allowed?'Study with this kitten':'See paid plans · from ₹59/month';
  $('#wardrobe-access').textContent=!allowed?'Preview only · wearing this needs Study Kitten or Scholar Cat.':preview?'Review preview · no paid membership':'Your free kitten, ready to study.';
  if(allowed&&!preview&&plan!=='free')$('#wardrobe-access').textContent='Included with your membership.';
  all('[data-cat-choice]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.catChoice===style.catId));b.querySelector('.wardrobe-tier')!.textContent=b.dataset.catChoice==='mochi'?'Free':'Paid';});
- all('[data-outfit-choice]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.outfitChoice===selected));paint(b.querySelector<HTMLElement>('.outfit-photo')!,b.dataset.outfitChoice as OutfitId);b.querySelector('.wardrobe-tier')!.textContent=b.dataset.outfitChoice==='none'&&style.catId==='mochi'?'Free':'Paid';});
+ all('[data-outfit-choice]').forEach(b=>{b.style.display=artMissing(b.dataset.outfitChoice as OutfitId)?'none':'';b.setAttribute('aria-pressed',String(b.dataset.outfitChoice===selected));paint(b.querySelector<HTMLElement>('.outfit-photo')!,b.dataset.outfitChoice as OutfitId);b.querySelector('.wardrobe-tier')!.textContent=b.dataset.outfitChoice==='none'&&style.catId==='mochi'?'Free':'Paid';});
 }
 all('[data-cat-choice]').forEach(b=>b.addEventListener('click',()=>{$<HTMLInputElement>('#club-cat-id').value=b.dataset.catChoice!;updateWardrobe();}));all('[data-outfit-choice]').forEach(b=>b.addEventListener('click',()=>{$<HTMLInputElement>('#club-outfit').value=b.dataset.outfitChoice!;updateWardrobe();}));
 $('#club-rename').addEventListener('click',()=>{$<HTMLDialogElement>('#club-customize-dialog').close();$('#rename-open').click();});
