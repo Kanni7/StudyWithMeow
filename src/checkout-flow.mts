@@ -6,11 +6,11 @@ export function authErrorText(error: any): string{
   'auth/popup-closed-by-user':'Google sign-in was closed. Your selected plan is kept; you can try again.',
   'auth/cancelled-popup-request':'A Google sign-in is already open. Finish it before trying again.',
   'auth/network-request-failed':'Google sign-in could not connect. Check your connection and try again.',
-  'auth/unauthorized-domain':'Google sign-in is not configured for this address. Please use studywithcat.online.',
-  'auth/web-storage-unsupported':'Your browser is blocking sign-in storage. Open studywithcat.online in your regular browser and allow site storage.',
-  'auth/operation-not-supported-in-this-environment':'Open studywithcat.online in Chrome or Safari to sign in. Some in-app browsers cannot open Google sign-in.'
+  'auth/unauthorized-domain':'Google sign-in is not turned on for this web address yet.',
+  'auth/web-storage-unsupported':'Your browser is blocking sign-in storage. Open this site in your regular browser and allow site storage.',
+  'auth/operation-not-supported-in-this-environment':'Open this site in Chrome or Safari to sign in. Some in-app browsers cannot open Google sign-in.'
  };
- return messages[error?.code]||'Google sign-in could not finish. Try again, or open studywithcat.online in Chrome or Safari if you are inside another app.';
+ return messages[error?.code]||'Google sign-in could not finish. Try again, or open this site in Chrome or Safari if you are inside another app.';
 }
 
 export async function loginAndRefresh<M>(client: {signIn(): Promise<unknown>},{refreshSession,refreshMember}: {refreshSession(): Promise<void>; refreshMember(): Promise<M>}): Promise<{member: M | null; membershipError: unknown}>{

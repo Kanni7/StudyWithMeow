@@ -66,7 +66,7 @@ An aesthetic study timer, calm music, beautiful wallpapers, a little task list, 
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org) 20.12 or newer.
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 git clone https://github.com/Kanni7/StudyWithMeow.git
@@ -75,7 +75,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` compiles the TypeScript in watch mode, serves the site at <http://localhost:3000>, and opens it in your browser. Set `PORT` to use a different port.
+`npm run dev` compiles the TypeScript in watch mode, serves the site at <http://localhost:3000>, and opens it in your browser. It also runs the account API in `api/`, so sign-in works locally once Firebase is set up. Set `PORT` to use a different port, or `BROWSER=none` to skip opening a tab.
 
 | Command | What it does |
 | --- | --- |
@@ -98,6 +98,37 @@ The Spotify button uses the Authorization Code flow with PKCE, so no client secr
    ```
 
 Without a Client ID the site still works. The Spotify button just says it isn't set up yet.
+
+### Accounts (Firebase)
+
+Google sign-in and the account backup run through `/api/study`, a small backend in this repository (`api/study.js` and `server/study.js`). It uses Firebase Authentication to check who is signed in and Firestore to store one document per account.
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. **Authentication → Sign-in method:** turn on **Google**.
+3. **Authentication → Settings → Authorized domains:** add every address the site runs on, such as `your-project.vercel.app` and your own domain. `localhost` is already there; add `127.0.0.1` too if you open the site that way.
+4. **Firestore Database:** create a database in **production mode**. Only the backend reads and writes it, so no client access is needed.
+5. **Project settings → General → Your apps:** add a **Web app** and note its `apiKey` and `appId`.
+6. **Project settings → Service accounts:** click **Generate new private key**. Keep this file secret and never commit it.
+7. Set these environment variables in Vercel, or in `.env.local` for local development:
+
+   | Variable | Value |
+   | --- | --- |
+   | `FIREBASE_SERVICE_ACCOUNT` | The whole service account JSON file, pasted as is (in `.env.local`, on one line inside single quotes) or base64-encoded |
+   | `FIREBASE_API_KEY` | The web app's `apiKey` |
+   | `FIREBASE_APP_ID` | The web app's `appId` |
+   | `FIREBASE_AUTH_DOMAIN` | Optional. Defaults to `<project-id>.firebaseapp.com` |
+
+What works today:
+
+| Action | Status |
+| --- | --- |
+| Sign in with Google, see your plan | Works |
+| Save the account backup | Works on Study Kitten and Scholar Cat |
+| Restore the account backup | Works for every account that has saved one |
+| Payments (Razorpay) | Not built yet. Checkout shows "Checkout unavailable" |
+| Shared study rooms | Not built yet |
+
+Until payments exist, you can give an account a plan by hand: sign in once, open the account's document under **Firestore → members** (it shows the email), and change its `plan` field to `kitten` or `scholar`.
 
 ## Keyboard shortcuts
 
@@ -125,8 +156,10 @@ Without a Client ID the site still works. The Spotify button just says it isn't 
 │   ├── club.mts          # "My desk": accounts, mixer, journal and shared rooms
 │   ├── club-audio.mts    # The four-layer ambience mixer
 │   └── membership.mts    # Plans and feature access
+├── api/study.js          # Vercel Function for /api/study
+├── server/study.js       # The account backend: sign-in checks, plans and backups
 └── scripts/
-    ├── dev.mjs           # Local dev server
+    ├── dev.mjs           # Local dev server, including /api
     └── write-config.mjs  # Writes js/config.mjs from SPOTIFY_CLIENT_ID
 ```
 
@@ -134,13 +167,13 @@ There is no framework and no bundler. The browser loads the compiled ES modules 
 
 ## Deployment
 
-The site is deployed on [Vercel](https://vercel.com). `vercel.json` runs `npm run build` and serves the project root.
+The site is deployed on [Vercel](https://vercel.com). `vercel.json` runs `npm run build` and serves the project root, and Vercel turns `api/study.js` into the `/api/study` function.
 
 1. Import the repository into Vercel.
-2. Optionally, add `SPOTIFY_CLIENT_ID` under **Settings → Environment Variables**.
-3. Deploy.
+2. Under **Settings → Environment Variables**, add the [Firebase variables](#accounts-firebase) and, optionally, `SPOTIFY_CLIENT_ID`.
+3. Deploy. Environment variable changes only apply to new deployments, so redeploy after changing them.
 
-Accounts, payments and shared rooms use a `/api/study` backend (Firebase sign-in and Razorpay subscriptions), which is not in this repository. Without it, the free study desk works fully.
+Without the Firebase variables, the free study desk still works fully and sign-in reports that it could not load.
 
 ## Privacy
 
