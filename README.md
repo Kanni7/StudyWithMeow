@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="favicon.svg" width="88" alt="Study With Cat logo">
+<img src="favicon.svg" width="88" alt="Study With Meow logo">
 
-# Study With Cat
+# Study With Meow
 
 **A cozy Pomodoro timer with a cat who studies alongside you.**
 
@@ -16,7 +16,7 @@ An aesthetic study timer, calm music, beautiful wallpapers, a little task list, 
 ![No framework](https://img.shields.io/badge/framework-none-f5e6dc)
 ![Deployed on Vercel](https://img.shields.io/badge/deployed%20on-Vercel-000?logo=vercel)
 
-<img src="docs/screenshots/hero.jpg" alt="Study With Cat: the Pomodoro timer on the left and Mochi the cat studying with a pencil and notebook on the right, over a pink sunset lake wallpaper">
+<img src="docs/screenshots/hero.jpg" alt="Study With Meow: the Pomodoro timer on the left and Mochi the cat studying with a pencil and notebook on the right, over a pink sunset lake wallpaper">
 
 </div>
 
@@ -60,7 +60,7 @@ An aesthetic study timer, calm music, beautiful wallpapers, a little task list, 
   </tr>
   <tr>
     <td><img src="docs/screenshots/reports.jpg" alt="The study journal showing 335 minutes this week and per-subject bars"><br><sub><b>Study journal</b>: weekly minutes, subjects and a daily goal</sub></td>
-    <td align="center"><img src="docs/screenshots/mobile.jpg" width="200" alt="Study With Cat on a phone screen"><br><sub><b>Works on phones too</b></sub></td>
+    <td align="center"><img src="docs/screenshots/mobile.jpg" width="200" alt="Study With Meow on a phone screen"><br><sub><b>Works on phones too</b></sub></td>
   </tr>
 </table>
 

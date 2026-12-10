@@ -91,7 +91,7 @@ export class SpotifyConnection {
       };
       const start = () => {
         this.player?.disconnect();
-        const player = new window.Spotify.Player({name: 'Study With Cat', volume: this.volume, getOAuthToken: done => { this.token().then(done, () => {}); }});
+        const player = new window.Spotify.Player({name: 'Study With Meow', volume: this.volume, getOAuthToken: done => { this.token().then(done, () => {}); }});
         this.player = player;
         player.addListener('ready', ({device_id}) => { clearTimeout(timer); resolve(device_id); });
         player.addListener('not_ready', () => { this.device = null; this.playing = false; this.onChange(); });

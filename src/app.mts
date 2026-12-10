@@ -80,7 +80,7 @@ function renderTimer() {
   for(const button of [$<HTMLButtonElement>('#start'),$<HTMLButtonElement>('#reset'),$<HTMLButtonElement>('#settings-open'),...all<HTMLButtonElement>('[data-phase]')])button.disabled=sharedGuest||!sharedReady;
   $('#timer').textContent = formatTime(seconds);
   $('#timer').setAttribute('aria-label', `${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds remaining`);
-  document.title = `${deadline ? formatTime(seconds) + ' · ' : ''}Study With Cat — Aesthetic Pomodoro Timer`;
+  document.title = `${deadline ? formatTime(seconds) + ' · ' : ''}Study With Meow | Aesthetic Pomodoro Timer`;
   all('[data-phase]').forEach(button => { const active = button.dataset.phase === phase; button.classList.toggle('selected', active); button.setAttribute('aria-pressed', String(active)); });
   $('#timer-caption').textContent = !sharedReady?'RECONNECTING TO YOUR ROOM':sharedGuest&&!seconds?'WAITING FOR YOUR HOST':sharedGuest?'FOLLOWING YOUR HOST':phase === 'focus' ? 'ONE THING AT A TIME' : 'REST IS PART OF THE WORK';
   $('#start').replaceChildren();
@@ -247,7 +247,7 @@ function renderSpotify() {
   $<HTMLButtonElement>('#spotify-connect').hidden = connected; $<HTMLButtonElement>('#spotify-connect').disabled = !spotify.configured;
   $('#spotify-disconnect').hidden = !connected; $('#spotify-playlists').hidden = !connected;
   $('#spotify-now').hidden = !connected || !spotify.track;
-  $('#spotify-track').textContent = spotify.track ? `${spotify.track.name} — ${spotify.track.artists}` : '';
+  $('#spotify-track').textContent = spotify.track ? `${spotify.track.name} · ${spotify.track.artists}` : '';
   $('#spotify-toggle').textContent = sound === 'spotify' ? 'Ⅱ' : '▶'; $('#spotify-toggle').setAttribute('aria-label', sound === 'spotify' ? 'Pause Spotify' : 'Play Spotify');
 }
 function spotifyProblem(error: unknown) { spotify.status = error instanceof Error ? error.message : 'Spotify isn’t responding right now. Please try again.'; renderSpotify(); }
