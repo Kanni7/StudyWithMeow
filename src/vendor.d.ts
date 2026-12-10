@@ -15,13 +15,3 @@ declare module 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js' {
   export function signInWithPopup(auth: Auth, provider: GoogleAuthProvider): Promise<unknown>;
   export function signOut(auth: Auth): Promise<void>;
 }
-
-interface RazorpayOptions {
-  key: string; subscription_id: string; name: string; description: string;
-  prefill: {email?: string | null}; theme: {color: string};
-  handler(response: Record<string, string>): void;
-  modal: {ondismiss(): void};
-}
-interface Window {
-  Razorpay?: new (options: RazorpayOptions) => {on(event: 'payment.failed', handler: (response: unknown) => void): void; open(): void};
-}

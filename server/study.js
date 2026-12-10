@@ -1,8 +1,8 @@
 // @ts-check
 // The account backend behind /api/study?action=... (see api/study.js).
 // It checks Firebase ID tokens from Google sign-in and keeps one Firestore document per account in `members/{uid}`:
-//   {email, plan: 'free' | 'kitten' | 'scholar', createdAt, backup?, backupAt?}
-// Payments (subscribe, verify, cancel) and shared rooms (group) are not built yet and answer 503.
+//   {email, createdAt, backup?, backupAt?}
+// Everything is free, so there are no plans or payments. Shared rooms (group) are not built yet and answer 503.
 //
 // Environment variables (in Vercel, or in .env.local for `npm run dev`):
 //   FIREBASE_SERVICE_ACCOUNT  The service account key JSON from Firebase, pasted as is or base64-encoded.
@@ -15,9 +15,6 @@ import {createRemoteJWKSet, jwtVerify} from 'jose';
 // firebase-admin/auth is avoided on purpose: its jwks-rsa dependency require()s the ES-module-only jose,
 // which Vercel's Node runtime refuses (ERR_REQUIRE_ESM). Tokens are checked with jose directly instead.
 
-/** @typedef {'free' | 'kitten' | 'scholar'} PlanId */
-/** @type {Record<PlanId, number>} */
-const PLAN_RANK = {free: 0, kitten: 1, scholar: 2};
 const CATS = ['mochi', 'luna', 'pip'];
 const OUTFITS = ['none', 'cap', 'bow', 'scarf', 'beanie', 'flowers'];
 const ROOM_IDS = ['sunset', 'garden', 'rain', 'lavender', 'night', 'cream'];
@@ -141,13 +138,10 @@ async function signedInUser(request, projectId) {
 async function loadMember(db, user) {
   const ref = db.collection('members').doc(user.uid);
   const snapshot = await ref.get();
-  if (!snapshot.exists) await ref.set({email: user.email, plan: 'free', createdAt: FieldValue.serverTimestamp()});
+  if (!snapshot.exists) await ref.set({email: user.email, createdAt: FieldValue.serverTimestamp()});
   else if (user.email && snapshot.get('email') !== user.email) await ref.update({email: user.email});
   return {ref, record: snapshot.data() || {}};
 }
-
-/** Until payments exist, a plan is whatever the account's `plan` field says; set it by hand in Firestore to grant one. */
-const planOf = (/** @type {any} */ record) => /** @type {PlanId} */ (Object.hasOwn(PLAN_RANK, record.plan) ? record.plan : 'free');
 
 /** @param {any} style */
 const cleanStyle = style => ({catId: CATS.includes(style?.catId) ? style.catId : 'mochi', outfit: OUTFITS.includes(style?.outfit) ? style.outfit : 'none'});
@@ -196,25 +190,21 @@ export async function handle(request) {
   try {
     if (action === 'client-error') {
       const body = await readJson(request).catch(() => ({}));
-      console.warn('client-error', JSON.stringify({stage: safeCode(body.stage), code: safeCode(body.code), plan: safeCode(body.plan)}));
+      console.warn('client-error', JSON.stringify({stage: safeCode(body.stage), code: safeCode(body.code)}));
       return new Response(null, {status: 204});
     }
     const {ready, problems, db, projectId, firebaseConfig} = connect();
-    if (action === 'config') return json({accountsReady: ready, paymentsReady: false, testMode: false, ...(firebaseConfig && {firebaseConfig}), ...(problems && {setupProblems: problems})});
-    if (['subscribe', 'verify', 'cancel'].includes(action)) throw new HttpError(503, 'Payments are not set up yet. Your free desk still works.', 'PAYMENTS_UNAVAILABLE');
+    if (action === 'config') return json({accountsReady: ready, roomsReady: false, ...(firebaseConfig && {firebaseConfig}), ...(problems && {setupProblems: problems})});
     if (action === 'group') throw new HttpError(503, 'Shared study rooms are not available yet.', 'ROOMS_UNAVAILABLE');
     if (action !== 'me' && action !== 'state') throw new HttpError(404, 'Unknown action.', 'UNKNOWN_ACTION');
     if (!ready || !db || !projectId) throw new HttpError(503, 'Accounts are not set up yet.', 'ACCOUNTS_UNAVAILABLE');
 
     const user = await signedInUser(request, projectId);
     const {ref, record} = await loadMember(db, user);
-    const plan = planOf(record);
-    if (action === 'me') return json({plan});
+    if (action === 'me') return json({ok: true});
 
-    // Restoring is open to every account, so nobody loses a backup after their plan ends; saving is a paid feature.
     if (request.method === 'GET') return json({data: record.backup ?? null});
     if (request.method !== 'POST') throw new HttpError(405, 'That method is not allowed.', 'METHOD_NOT_ALLOWED');
-    if (PLAN_RANK[plan] < PLAN_RANK.kitten) throw new HttpError(403, 'Account backup is part of Study Kitten and Scholar Cat.', 'PLAN_REQUIRED');
     const backup = cleanBackup((await readJson(request)).data);
     if (!backup) throw new HttpError(400, 'That backup could not be read.', 'BAD_BACKUP');
     await ref.set({backup, backupAt: FieldValue.serverTimestamp()}, {merge: true});

@@ -1,4 +1,3 @@
-import {hasFeature} from './membership.mjs';
 export type CatId = 'mochi' | 'luna' | 'pip';
 export type OutfitId = 'none' | 'cap' | 'bow' | 'scarf' | 'beanie' | 'flowers';
 export interface CatStyle {catId: CatId; outfit: OutfitId}
@@ -13,7 +12,6 @@ export interface Sprite {asset: string; frame: number; accessory?: boolean; orig
 export function normalizeStyle(style: any): CatStyle {
  return {catId:Object.hasOwn(CATS,style?.catId)?style.catId:style?.fur==='silver'?'pip':'mochi',outfit:Object.hasOwn(OUTFITS,style?.outfit)?style.outfit:'none'};
 }
-export function canWear(plan: string, style: unknown): boolean {const {catId,outfit}=normalizeStyle(style);return catId==='mochi'&&outfit==='none'||hasFeature(plan,'customize');}
 export function wardrobeFrame(style: unknown): Sprite {const {catId,outfit}=normalizeStyle(style),extra=OUTFITS[outfit].column;return {asset:extra===undefined?CATS[catId].asset:`cat-${catId}-wardrobe.webp`,frame:extra??(outfit==='cap'?4:outfit==='bow'?5:0),accessory:extra!==undefined};}
 export function companionFrame({catId='mochi',outfit='none',studying=false,listening=false,resting=false,reaction=0,temporary=false,activity=0}: Partial<CatStyle> & {studying?: boolean; listening?: boolean; resting?: boolean; reaction?: number; temporary?: boolean; activity?: number}): Sprite {
  const cat=CATS[catId]||CATS.mochi;

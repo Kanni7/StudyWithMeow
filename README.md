@@ -22,7 +22,9 @@ An aesthetic study timer, calm music, beautiful wallpapers, a little task list, 
 
 ## Features
 
-**The study desk (free)**
+Everything is free: there are no plans, subscriptions or payments.
+
+**The study desk**
 
 - **Pomodoro timer**: focus, short break and long break, with a long break after every four focus sessions. Every length can be set from 1 to 180 minutes.
 - **A cat companion**: Mochi studies with you while the timer runs and naps on your breaks. Pat, play ball, stretch together, or give a tiny treat. Rename your kitten to make them yours.
@@ -32,13 +34,14 @@ An aesthetic study timer, calm music, beautiful wallpapers, a little task list, 
 - **Focus mode**: hides everything except the timer, the cat and a small music dock.
 - **Nothing to sign up for**: tasks, settings, your kitten's name and today's focus total are kept in your browser's `localStorage`.
 
-**My desk (premium plans)**
+**My desk**
 
-- Three kittens (Mochi, Luna and Pip) and fitted outfits
+- Three kittens (Mochi, Luna and Pip) and six outfits
 - Saved spaces: wallpaper, rhythm and sound together
 - A four-layer ambience mixer: rain, café, fireplace and piano
 - A study journal with subject history, a daily goal and CSV export
-- Private shared study rooms for up to six people, with a shared timer
+- Account backup: sign in with Google to save your setup and restore it on another device
+- Shared study rooms for up to six people (coming soon)
 
 ## Screenshots
 
@@ -83,8 +86,6 @@ npm run dev
 | `npm run build` | Write `js/config.mjs` and compile `src/` into `js/` |
 | `npm run typecheck` | Type-check without writing any files |
 
-> On `localhost` the premium features switch to a **Scholar Cat preview**, so you can try every part of the app without an account or payment.
-
 ### Spotify (optional)
 
 The Spotify button uses the Authorization Code flow with PKCE, so no client secret is needed. Spotify Premium is required for playback.
@@ -122,13 +123,12 @@ What works today:
 
 | Action | Status |
 | --- | --- |
-| Sign in with Google, see your plan | Works |
-| Save the account backup | Works on Study Kitten and Scholar Cat |
+| Sign in with Google | Works |
+| Save the account backup | Works for every account |
 | Restore the account backup | Works for every account that has saved one |
-| Payments (Razorpay) | Not built yet. Checkout shows "Checkout unavailable" |
-| Shared study rooms | Not built yet |
+| Shared study rooms | Not built yet. The room panel says they are coming soon |
 
-Until payments exist, you can give an account a plan by hand: sign in once, open the account's document under **Firestore → members** (it shows the email), and change its `plan` field to `kitten` or `scholar`.
+Each account has one document under **Firestore → members**, holding its email, when it was created and its latest backup.
 
 ## Keyboard shortcuts
 
@@ -145,7 +145,7 @@ Until payments exist, you can give an account a plan by hand: sign in once, open
 ├── styles.css, flow.css  # Main page styles
 ├── club.css, club-flow.css
 ├── guides/               # Study guides (Pomodoro, 25/5 vs 50/10, cozy study room)
-├── help/  privacy/       # Help, payment FAQs and privacy pages
+├── help/  privacy/       # Help, FAQs and privacy pages
 ├── assets/               # Wallpapers and cat sprites (.webp)
 ├── src/                  # TypeScript source, compiled to js/
 │   ├── app.mts           # Timer, tasks, sounds, wallpapers and the cat
@@ -155,9 +155,10 @@ Until payments exist, you can give an account a plan by hand: sign in once, open
 │   ├── spotify.mts       # Spotify connection and Web Playback SDK
 │   ├── club.mts          # "My desk": accounts, mixer, journal and shared rooms
 │   ├── club-audio.mts    # The four-layer ambience mixer
-│   └── membership.mts    # Plans and feature access
+│   ├── sign-in-flow.mts  # Google sign-in helpers
+│   └── membership.mts    # Saved rooms and study journal helpers
 ├── api/study.js          # Vercel Function for /api/study
-├── server/study.js       # The account backend: sign-in checks, plans and backups
+├── server/study.js       # The account backend: sign-in checks and backups
 └── scripts/
     ├── dev.mjs           # Local dev server, including /api
     └── write-config.mjs  # Writes js/config.mjs from SPOTIFY_CLIENT_ID
@@ -175,7 +176,7 @@ The site is deployed on [Vercel](https://vercel.com). `vercel.json` runs `npm ru
 2. Under **Settings → Environment Variables**, add the [Firebase variables](#accounts-firebase) and, optionally, `SPOTIFY_CLIENT_ID`.
 3. Deploy. Environment variable changes only apply to new deployments, so redeploy after changing them.
 
-Without the Firebase variables, the free study desk still works fully and sign-in reports that it could not load.
+Without the Firebase variables, everything except sign-in and backup still works, and sign-in reports that it could not load.
 
 ## Privacy
 
