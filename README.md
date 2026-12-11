@@ -36,7 +36,7 @@ Everything is free: there are no plans, subscriptions or payments.
 
 **My desk**
 
-- Three kittens (Mochi, Luna and Pip) and six outfits
+- Five kittens (Mochi, Luna, Pip, PeePee and Coco) and six outfits
 - Saved spaces: wallpaper, rhythm and sound together
 - A four-layer ambience mixer: rain, café, fireplace and piano
 - A study journal with subject history, a daily goal and CSV export
@@ -166,7 +166,7 @@ Each account has one document under **Firestore → members**, holding its email
 
 There is no framework and no bundler. The browser loads the compiled ES modules from `js/` directly, and `js/` is git-ignored.
 
-**Outfit sprites:** Cozy scarf, Sage beanie and Daisy crown come from `assets/cat-mochi-wardrobe.webp`, `cat-luna-wardrobe.webp` and `cat-pip-wardrobe.webp`. Each is a 1536×1024 sprite sheet of 3 columns (scarf, beanie, daisy crown) by 2 rows (resting on top, studying below). If a kitten's sheet is missing, the wardrobe hides those three outfits for that kitten.
+**Outfit sprites:** Cozy scarf, Sage beanie and Daisy crown come from `assets/cat-mochi-wardrobe.webp`, `cat-luna-wardrobe.webp`, `cat-pip-wardrobe.webp`, `cat-peepee-wardrobe.webp` and `cat-coco-wardrobe.webp`. Each is a 1536×1024 sprite sheet of 3 columns (scarf, beanie, daisy crown) by 2 rows (resting on top, studying below). If a kitten's sheet is missing, the wardrobe hides those three outfits for that kitten.
 
 ## Deployment
 

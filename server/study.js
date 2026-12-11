@@ -15,7 +15,7 @@ import {createRemoteJWKSet, jwtVerify} from 'jose';
 // firebase-admin/auth is avoided on purpose: its jwks-rsa dependency require()s the ES-module-only jose,
 // which Vercel's Node runtime refuses (ERR_REQUIRE_ESM). Tokens are checked with jose directly instead.
 
-const CATS = ['mochi', 'luna', 'pip'];
+const CATS = ['mochi', 'luna', 'pip', 'peepee', 'coco'];
 const OUTFITS = ['none', 'cap', 'bow', 'scarf', 'beanie', 'flowers'];
 const ROOM_IDS = ['sunset', 'garden', 'rain', 'lavender', 'night', 'cream', 'wisteria-steps', 'water-lily-hour', 'rainy-bookshop', 'lantern-cove', 'after-the-rain'];
 const MIX_KINDS = ['rain', 'cafe', 'fire', 'piano'];

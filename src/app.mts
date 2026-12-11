@@ -64,7 +64,7 @@ function renderCat() {
   const sprite=companionFrame({...catStyle,studying,listening:!!sound,resting:phase!=='focus',temporary,reaction:reactionFrame,activity});
   const frame=sprite.frame;
   $('#cat').style.backgroundImage = `url('assets/${sprite.asset}')`;
-  $('#cat').style.clipPath = sprite.original ? !studying && frame === 4 ? 'inset(0 9% 0 0)' : 'none' : !sprite.accessory&&frame===4 ? 'polygon(15% 0,100% 0,100% 100%,0 100%,0 65%,15% 65%)' : 'inset(0 3% 0 3%)';
+  $('#cat').style.clipPath = CATS[catStyle.catId].hasActivitySheets ? 'none' : sprite.original ? !studying && frame === 4 ? 'inset(0 9% 0 0)' : 'none' : !sprite.accessory&&frame===4 ? 'polygon(15% 0,100% 0,100% 100%,0 100%,0 65%,15% 65%)' : 'inset(0 3% 0 3%)';
   $('#cat').style.backgroundPosition = `${(frame % 3) * 50}% ${Math.floor(frame / 3) * 100}%`;
   $('#cat').classList.toggle('listening', !!sound && !temporary);
   $('#cat-state').textContent = temporary ? 'a happy little cat' : studying ? studyLabels[activity] : sound ? 'in a world of music' : phase !== 'focus' ? 'resting those little paws' : 'your study buddy';

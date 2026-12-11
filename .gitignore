@@ -7,3 +7,7 @@ js/
 *service-account*.json
 *firebase-adminsdk*.json
 .vercel
+
+# Local reference photos
+/Pics of PeePee/
+/Pics of Coco/
