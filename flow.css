@@ -1,3 +1,25 @@
 .cat-controls{align-items:center;gap:8px}.cat-controls>button,.cat-care-menu>summary{padding:9px 16px;font-size:11px;background:rgba(255,250,241,.66);border:1px solid var(--line);border-radius:24px}.cat-care-menu{position:relative}.cat-care-menu>summary{cursor:pointer;list-style:none;white-space:nowrap}.cat-care-menu>summary::-webkit-details-marker{display:none}.cat-care-menu[open]>summary{background:#fff8ec}.cat-care-options{position:absolute;top:calc(100% + 8px);right:0;min-width:190px;background:#fff9ee;border:1px solid var(--line);box-shadow:0 12px 35px #3e2f211f;padding:7px;border-radius:15px;z-index:20}.cat-care-options button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:9px;font-size:11px;padding:11px!important}.cat-care-options button:hover{background:#eadecc}.current-scene{margin:5px 0 12px;font-size:11px;color:var(--muted)}.room-thumbs img{object-fit:cover}.room-grid button>img{aspect-ratio:16/10;object-fit:cover;width:100%}.scenery-note{font-size:12px;color:var(--muted)}#rooms{max-width:820px}.cat-info{flex-wrap:wrap;justify-content:center}.cat-info .cat-wardrobe-open{border:1px solid var(--line)!important;padding:11px 18px!important;min-height:44px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px;font-weight:500;border-radius:24px;text-decoration:none;cursor:pointer;flex-basis:100%;max-width:260px;margin-top:10px}.cat-info .cat-wardrobe-open:hover{background:#fff9ef}.cat-info .cat-wardrobe-open:before{display:none}.companion-panel{padding-bottom:30px}.night-theme .cat-care-options{background:#302c37;color:#f7ecdf}.night-theme .cat-care-options button:hover{background:#47404e}.night-theme .cat-controls>button,.night-theme .cat-care-menu>summary{background:#302c3770}@media(max-width:600px){.cat-care-options{right:0}.cat-controls{margin-top:12px}.cat-info{gap:7px}.cat-info .cat-wardrobe-open{flex-basis:100%;margin-top:4px}.cat-info .cat-wardrobe-open:before{content:'';margin:0}#rooms{padding:20px}.room-grid{gap:12px}.room-grid button>img{height:auto}}@media(prefers-reduced-motion:reduce){.cat-care-options{scroll-behavior:auto}}
 
 .night-theme .cat-info .cat-wardrobe-open{background:#302c37b3;color:#f7ecdf}
+/* Shared study room: friends' kittens sit on the same bench as yours, nearest first, slightly behind your cat. */
+.cat-stage{display:flex;align-items:flex-end;justify-content:center;width:100%;position:relative}
+.cat-stage-main{display:flex;flex-direction:column;align-items:center;flex:0 0 auto;position:relative;z-index:2}
+.room-friends{display:flex;align-items:flex-end;flex:1 1 0;min-width:0}
+.room-friends-left{flex-direction:row-reverse}
+.friend-cat{flex:0 1 130px;min-width:52px;margin:0 -12px -16px;display:flex;flex-direction:column;align-items:center;position:relative;z-index:1;animation:friend-arrive .7s cubic-bezier(.2,.9,.3,1.2) both}
+.room-friends>.friend-cat:nth-child(2){z-index:0;flex-basis:112px;margin-bottom:22px}
+.room-friends>.friend-cat:nth-child(3){z-index:-1;flex-basis:100px;margin-bottom:58px}
+.friend-sprite{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;background-size:300% 200%;animation:breathe 4s ease-in-out infinite}
+.friend-name{display:flex;align-items:center;gap:5px;max-width:100%;margin-top:-10px;padding:4px 10px;border:1px solid var(--line);border-radius:20px;background:rgba(255,250,241,.82);box-shadow:0 3px 10px #583c1c0d;font-size:10px;white-space:nowrap;position:relative;z-index:3}
+.friend-name strong{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.friend-name small{font-size:8px;letter-spacing:.8px;text-transform:uppercase;color:var(--accent)}
+.friend-clock{margin-top:4px;padding:2px 8px;border-radius:12px;background:rgba(255,250,241,.7);font-size:9px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;position:relative;z-index:3}
+.friend-clock[data-phase=focus]{color:var(--accent);font-weight:600}.friend-clock[data-phase=short],.friend-clock[data-phase=long]{color:#5f7a73;font-weight:600}
+.night-theme .friend-clock{background:#302c37b3}
+.friend-cat.away .friend-sprite{opacity:.5;filter:grayscale(.5)}
+.friend-cat.away .friend-name{opacity:.7}
+.companion-panel.has-friends .cat-sprite{width:210px;height:210px}
+.night-theme .friend-name{background:#302c37d9;color:#f7ecdf}
+@keyframes friend-arrive{from{opacity:0;transform:translateY(18px) scale(.8)}}
+@media(min-width:1595px){.companion-panel.has-friends .cat-sprite{width:250px;height:250px}.friend-cat{flex-basis:150px}}
+@media(max-width:640px){.cat-stage{flex-wrap:wrap}.cat-stage-main{flex-basis:100%;order:-1}.companion-panel.has-friends .cat-sprite{width:200px;height:200px}.room-friends{flex:1 1 40%;margin-top:8px}.friend-cat,.room-friends>.friend-cat:nth-child(n){flex-basis:82px;min-width:50px;margin:0 -2px}.friend-name{margin-top:-6px;padding:3px 8px;font-size:9px}.friend-name small{display:none}.friend-clock{font-size:8px;padding:1px 5px;margin-top:2px}}

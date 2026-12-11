@@ -2,7 +2,8 @@
 // The account backend behind /api/study?action=... (see api/study.js).
 // It checks Firebase ID tokens from Google sign-in and keeps one Firestore document per account in `members/{uid}`:
 //   {email, createdAt, backup?, backupAt?}
-// Everything is free, so there are no plans or payments. Shared rooms (group) are not built yet and answer 503.
+// Everything is free, so there are no plans or payments.
+// Shared study rooms (action=group) keep one document per room in `rooms/{sha256(code)}`, described above groupAction below.
 //
 // Environment variables (in Vercel, or in .env.local for `npm run dev`):
 //   FIREBASE_SERVICE_ACCOUNT  The service account key JSON from Firebase, pasted as is or base64-encoded.
@@ -10,7 +11,8 @@
 //   FIREBASE_APP_ID           appId from the Firebase web app config.
 //   FIREBASE_AUTH_DOMAIN      Optional. Defaults to <project-id>.firebaseapp.com.
 import {initializeApp, getApps, cert} from 'firebase-admin/app';
-import {initializeFirestore, FieldValue} from 'firebase-admin/firestore';
+import {initializeFirestore, FieldValue, FieldPath, Timestamp} from 'firebase-admin/firestore';
+import {createHash, randomBytes} from 'node:crypto';
 import {createRemoteJWKSet, jwtVerify} from 'jose';
 // firebase-admin/auth is avoided on purpose: its jwks-rsa dependency require()s the ES-module-only jose,
 // which Vercel's Node runtime refuses (ERR_REQUIRE_ESM). Tokens are checked with jose directly instead.
@@ -184,6 +186,177 @@ async function readJson(request) {
 
 const safeCode = (/** @type {unknown} */ value) => String(value ?? '').replace(/[^\w/-]/g, '').slice(0, 60);
 
+// ---- Shared study rooms ----
+// rooms/{id}, where id = sha256(code), so knowing a room's id is not enough to join it:
+//   {name, code, hostUid, createdAt, expiresAt: Timestamp, mode: 'own' | 'host', timerRevision, timer: Timer | null,
+//    members: {[uid]: {seat, name, catId, outfit, joinedAt, seenAt, timer?: Timer}}}
+// Timer = {phase, seconds, running, endsAt, durations}. In 'own' mode (the default) each member runs their own timer and
+// sees everyone else's. In 'host' mode everyone follows the host's timer, which is also kept in the room's `timer`.
+// members/{uid}.roomId points at the room the account is in, so `current` can reconnect after a refresh.
+// Add a Firestore TTL policy on rooms.expiresAt to delete ended rooms automatically.
+export const ROOM_LIMIT = 6;
+const ROOM_HOURS = 24;
+const SEEN_WRITE_MS = 30_000; // a poll writes "still here" at most this often, to keep Firestore writes low
+const AWAY_MS = 150_000; // members not seen for this long show as away (background tabs poll every 30s)
+const PHASES = ['focus', 'short', 'long'];
+
+/** Room or kitten name: no control characters, trimmed, capped. @param {unknown} value @param {number} max @param {string} fallback */
+const cleanName = (value, max, fallback) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '') || fallback;
+/** @param {string} code */
+const roomId = code => createHash('sha256').update(code).digest('hex');
+/** @param {unknown} value */
+const cleanInvite = value => typeof value === 'string' && /^[a-f0-9]{32}$/i.test(value) ? value.toLowerCase() : null;
+
+/** Validates the host's timer. @param {any} timer @param {number} now */
+export function cleanTimer(timer, now) {
+  if (!timer || !PHASES.includes(timer.phase) || !Number.isInteger(timer.seconds) || timer.seconds < 0 || timer.seconds > 10800) return null;
+  const running = timer.running === true && timer.seconds > 0;
+  return {phase: timer.phase, seconds: timer.seconds, running, endsAt: running ? now + timer.seconds * 1000 : null, durations: cleanDurations(timer.durations)};
+}
+
+/** The member fields a browser may set: its kitten's name and look. @param {any} body */
+const memberLook = body => ({name: cleanName(body?.nameTag, 24, 'Kitten'), ...cleanStyle(body?.cat)});
+
+/**
+ * What one member's browser sees. Account ids and emails stay on the server; `seat` is a random per-room id for drawing.
+ * @param {string} id @param {any} room @param {string} uid @param {number} now
+ */
+export function roomView(id, room, uid, now) {
+  const mode = room.mode === 'host' ? 'host' : 'own';
+  const members = Object.entries(room.members || {})
+    .sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0))
+    .map(([memberUid, m]) => ({seat: m.seat, name: m.name, catId: m.catId, outfit: m.outfit,
+      host: memberUid === room.hostUid, you: memberUid === uid, away: memberUid !== uid && now - (m.seenAt || 0) > AWAY_MS,
+      timer: (mode === 'host' ? room.timer : m.timer) || null}));
+  return {id, name: room.name, code: room.code, mode, isHost: room.hostUid === uid, members, timer: room.timer || null,
+    timerRevision: room.timerRevision || 0, expiresAt: room.expiresAt?.toMillis?.() ?? room.expiresAt, serverNow: now};
+}
+
+/** @param {any} room @param {number} now */
+const roomEnded = (room, now) => !room || (room.expiresAt?.toMillis?.() ?? room.expiresAt ?? 0) <= now;
+
+/**
+ * Handles one /api/study?action=group request for a signed-in account. Operations:
+ *   current: the room this account is in, or null.        create: {name, nameTag, cat}
+ *   join: {code, nameTag, cat}                            read: {id, nameTag?, cat?}  (the 5-second poll; also says "still here")
+ *   timer: {id, timer}  saves the caller's own timer; the host's is also the room's timer. Guests can't while following the host.
+ *   mode: {id, mode: 'own' | 'host'} (host only)          leave: {id} (the host ends the room for everyone)
+ * @param {FirebaseFirestore.Firestore} db @param {{uid: string}} user @param {any} body @param {number} [now]
+ */
+export async function groupAction(db, user, body, now = Date.now()) {
+  const {uid} = user;
+  const operation = body?.operation;
+  const memberRef = db.collection('members').doc(uid);
+  const rooms = db.collection('rooms');
+  const notFound = () => new HttpError(404, 'This study room has ended or expired.', 'ROOM_NOT_FOUND');
+
+  if (operation === 'current') {
+    const id = (await memberRef.get()).get('roomId');
+    if (typeof id !== 'string' || !id) return null;
+    const room = (await rooms.doc(id).get()).data();
+    if (roomEnded(room, now) || !room?.members?.[uid]) {
+      await memberRef.set({roomId: FieldValue.delete()}, {merge: true});
+      return null;
+    }
+    return roomView(id, room, uid, now);
+  }
+
+  if (operation === 'create') {
+    const code = randomBytes(16).toString('hex'), id = roomId(code);
+    const room = {name: cleanName(body.name, 40, 'Our study desk'), code, hostUid: uid, createdAt: FieldValue.serverTimestamp(),
+      expiresAt: Timestamp.fromMillis(now + ROOM_HOURS * 3600_000), mode: 'own', timer: null, timerRevision: 0,
+      members: {[uid]: {seat: randomBytes(6).toString('hex'), ...memberLook(body), joinedAt: now, seenAt: now}}};
+    await db.runTransaction(async tx => {
+      const current = (await tx.get(memberRef)).get('roomId');
+      if (typeof current === 'string' && current) {
+        const other = (await tx.get(rooms.doc(current))).data();
+        if (!roomEnded(other, now) && other?.members?.[uid]) throw new HttpError(409, 'You’re already in a study room. Leave it before making another.', 'ALREADY_IN_ROOM');
+      }
+      tx.create(rooms.doc(id), room);
+      tx.set(memberRef, {roomId: id}, {merge: true});
+    });
+    return roomView(id, room, uid, now);
+  }
+
+  if (operation === 'join') {
+    const code = cleanInvite(body.code);
+    if (!code) throw new HttpError(400, 'Paste a complete invite link or its 32-character code.', 'BAD_INVITE');
+    const id = roomId(code), ref = rooms.doc(id);
+    const room = await db.runTransaction(async tx => {
+      const [snapshot, member] = await Promise.all([tx.get(ref), tx.get(memberRef)]);
+      const room = snapshot.data();
+      if (roomEnded(room, now)) throw new HttpError(404, 'This invitation has ended. Ask your friend for a new link.', 'ROOM_NOT_FOUND');
+      const current = member.get('roomId');
+      if (typeof current === 'string' && current && current !== id) {
+        const other = (await tx.get(rooms.doc(current))).data();
+        if (!roomEnded(other, now) && other?.members?.[uid]) throw new HttpError(409, 'You’re already in another study room. Leave it before joining this one.', 'ALREADY_IN_ROOM');
+      }
+      const members = room.members || {};
+      if (!members[uid] && Object.keys(members).length >= ROOM_LIMIT) throw new HttpError(409, `This room is full: it holds ${ROOM_LIMIT} people.`, 'ROOM_FULL');
+      const entry = {seat: members[uid]?.seat || randomBytes(6).toString('hex'), ...memberLook(body), joinedAt: members[uid]?.joinedAt || now, seenAt: now};
+      tx.update(ref, new FieldPath('members', uid), entry);
+      tx.set(memberRef, {roomId: id}, {merge: true});
+      return {...room, members: {...members, [uid]: entry}};
+    });
+    return roomView(id, room, uid, now);
+  }
+
+  if (!['read', 'timer', 'mode', 'leave'].includes(operation)) throw new HttpError(400, 'Unknown room operation.', 'BAD_OPERATION');
+  const id = typeof body.id === 'string' && /^[a-f0-9]{64}$/.test(body.id) ? body.id : null;
+  if (!id) throw notFound();
+  const ref = rooms.doc(id);
+  const snapshot = await ref.get();
+  const room = snapshot.data();
+  if (roomEnded(room, now)) {
+    if (snapshot.exists) await ref.delete().catch(() => {});
+    throw notFound();
+  }
+  const me = room.members?.[uid];
+  if (!me) throw new HttpError(403, 'You’re no longer in this study room.', 'NOT_A_MEMBER');
+
+  if (operation === 'read') {
+    // Write "still here" only when the look changed or the last write is getting old.
+    const look = body.cat || body.nameTag ? memberLook(body) : null;
+    const changed = look && (look.name !== me.name || look.catId !== me.catId || look.outfit !== me.outfit);
+    if (changed || now - (me.seenAt || 0) > SEEN_WRITE_MS) {
+      const entry = {...me, ...(look || {}), seenAt: now};
+      await ref.update(new FieldPath('members', uid), entry);
+      room.members[uid] = entry;
+    }
+    return roomView(id, room, uid, now);
+  }
+
+  if (operation === 'timer') {
+    const isHost = room.hostUid === uid;
+    if (room.mode === 'host' && !isHost) throw new HttpError(409, 'Your host is leading the timer right now.', 'FOLLOWING_HOST');
+    const timer = cleanTimer(body.timer, now);
+    if (!timer) throw new HttpError(400, 'That timer could not be read.', 'BAD_TIMER');
+    const entry = {...me, timer, seenAt: now};
+    if (isHost) {
+      const timerRevision = (room.timerRevision || 0) + 1;
+      await ref.update(new FieldPath('members', uid), entry, 'timer', timer, 'timerRevision', timerRevision);
+      Object.assign(room, {timer, timerRevision});
+    } else await ref.update(new FieldPath('members', uid), entry);
+    room.members[uid] = entry;
+    return roomView(id, room, uid, now);
+  }
+
+  if (operation === 'mode') {
+    if (room.hostUid !== uid) throw new HttpError(403, 'Only the host can change how the room’s timers work.', 'NOT_HOST');
+    if (!['own', 'host'].includes(body.mode)) throw new HttpError(400, 'Unknown timer mode.', 'BAD_MODE');
+    // A new revision makes followers pick up the host's timer straight away.
+    const timerRevision = (room.timerRevision || 0) + 1;
+    await ref.update('mode', body.mode, 'timerRevision', timerRevision);
+    return roomView(id, {...room, mode: body.mode, timerRevision}, uid, now);
+  }
+
+  // leave: a guest steps out; the host ends the room for everyone (their stale roomId is cleared by `current`).
+  if (room.hostUid === uid) await ref.delete();
+  else await ref.update(new FieldPath('members', uid), FieldValue.delete());
+  await memberRef.set({roomId: FieldValue.delete()}, {merge: true});
+  return {ok: true};
+}
+
 /** @param {Request} request */
 export async function handle(request) {
   const action = new URL(request.url).searchParams.get('action') || '';
@@ -194,12 +367,15 @@ export async function handle(request) {
       return new Response(null, {status: 204});
     }
     const {ready, problems, db, projectId, firebaseConfig} = connect();
-    if (action === 'config') return json({accountsReady: ready, roomsReady: false, ...(firebaseConfig && {firebaseConfig}), ...(problems && {setupProblems: problems})});
-    if (action === 'group') throw new HttpError(503, 'Shared study rooms are not available yet.', 'ROOMS_UNAVAILABLE');
-    if (action !== 'me' && action !== 'state') throw new HttpError(404, 'Unknown action.', 'UNKNOWN_ACTION');
+    if (action === 'config') return json({accountsReady: ready, roomsReady: ready, ...(firebaseConfig && {firebaseConfig}), ...(problems && {setupProblems: problems})});
+    if (!['me', 'state', 'group'].includes(action)) throw new HttpError(404, 'Unknown action.', 'UNKNOWN_ACTION');
     if (!ready || !db || !projectId) throw new HttpError(503, 'Accounts are not set up yet.', 'ACCOUNTS_UNAVAILABLE');
 
     const user = await signedInUser(request, projectId);
+    if (action === 'group') {
+      if (request.method !== 'POST') throw new HttpError(405, 'That method is not allowed.', 'METHOD_NOT_ALLOWED');
+      return json(await groupAction(db, user, await readJson(request)));
+    }
     const {ref, record} = await loadMember(db, user);
     if (action === 'me') return json({ok: true});
 

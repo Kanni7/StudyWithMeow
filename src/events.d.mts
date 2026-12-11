@@ -3,6 +3,7 @@ import type {Phase, Durations} from './core.mjs';
 import type {CatStyle} from './companions.mjs';
 import type {Room, RoomId} from './membership.mjs';
 import type {SharedTimerState} from './shared-room.mjs';
+import type {RoomPresence} from './room-friends.mjs';
 
 export interface StudySnapshot {room: RoomId; durations: Durations; kittenName: string; phase: Phase; seconds: number; deadline: number | null}
 
@@ -16,6 +17,7 @@ declare global {
     'study-shared-timer': CustomEvent<SharedTimerState>;
     'study-shared-mode': CustomEvent<boolean>;
     'study-shared-active': CustomEvent<boolean>;
+    'study-room-friends': CustomEvent<RoomPresence | null>;
     'study-snapshot': CustomEvent<StudySnapshot>;
     'study-snapshot-request': Event;
     'study-timer-change': Event;

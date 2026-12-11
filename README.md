@@ -41,7 +41,7 @@ Everything is free: there are no plans, subscriptions or payments.
 - A four-layer ambience mixer: rain, café, fireplace and piano
 - A study journal with subject history, a daily goal and CSV export
 - Account backup: sign in with Google to save your setup and restore it on another device
-- Shared study rooms for up to six people (coming soon)
+- Shared study rooms for up to six people: everyone runs their own timer, and friends' kittens sit at your desk showing their countdowns. The host can make everyone follow one timer instead
 
 ## Screenshots
 
@@ -126,9 +126,11 @@ What works today:
 | Sign in with Google | Works |
 | Save the account backup | Works for every account |
 | Restore the account backup | Works for every account that has saved one |
-| Shared study rooms | Not built yet. The room panel says they are coming soon |
+| Shared study rooms | Works for every account. Up to six people; rooms last 24 hours |
 
-Each account has one document under **Firestore → members**, holding its email, when it was created and its latest backup.
+Each account has one document under **Firestore → members**, holding its email, when it was created, its latest backup and the study room it is in.
+
+Each study room is one document under **Firestore → rooms**, holding its name, invite code, timer mode (`own` or `host`), the host's timer and each member's kitten name, cat, outfit, own timer and last check-in. To delete ended rooms automatically, add a TTL policy in **Firestore → Time-to-live** on the `rooms` collection group with the field `expiresAt`. Without it, ended rooms are deleted the next time someone opens them.
 
 ## Keyboard shortcuts
 
@@ -152,6 +154,7 @@ Each account has one document under **Firestore → members**, holding its email
 │   ├── core.mts          # Pure timer helpers
 │   ├── cat-dialogue.mts  # Everything the cat says
 │   ├── companions.mts    # Kittens, outfits and sprite frames
+│   ├── room-friends.mts  # Friends' kittens at your desk in a shared study room
 │   ├── spotify.mts       # Spotify connection and Web Playback SDK
 │   ├── club.mts          # "My desk": accounts, mixer, journal and shared rooms
 │   ├── club-audio.mts    # The four-layer ambience mixer

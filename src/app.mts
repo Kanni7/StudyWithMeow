@@ -1,6 +1,7 @@
 import { formatTime, remaining, nextPhase, validMinutes, studyActivity, cleanKittenName, PHASES, isPhase, type Phase, type Durations } from './core.mjs';
 import { catLine } from './cat-dialogue.mjs';
-import {CATS,normalizeStyle,companionFrame,type CatStyle} from './companions.mjs';
+import {CATS,normalizeStyle,companionFrame,paintSprite,type CatStyle} from './companions.mjs';
+import {installRoomFriends} from './room-friends.mjs';
 import {isRoomId,type RoomId} from './membership.mjs';
 import {installStudyFlow,SCENES} from './room-flow.mjs';
 import {SpotifyConnection,type SpotifyCollection} from './spotify.mjs';
@@ -13,6 +14,8 @@ extraReactions.className = 'cat-extra-controls';
 extraReactions.innerHTML = '<button data-cat-extra="stretch">↟ Stretch together</button><button data-cat-extra="treat">♡ Tiny treat</button>';
 $('.cat-controls').after(extraReactions);
 all('[data-cat-extra]').forEach(button => button.addEventListener('click', () => react(button.dataset.catExtra === 'stretch' ? 4 : 5, catLine(button.dataset.catExtra!), 4200)));
+const friends = installRoomFriends();
+window.addEventListener('study-room-friends', event => { friends.update(event.detail); renderCat(); });
 const STORAGE = 'study-with-cat-v1';
 const today = () => new Date().toLocaleDateString('en-CA');
 // Parsed from browser storage, so every field is validated below.
@@ -33,7 +36,7 @@ if (saved.day !== today()) accountedUntil = Math.max(accountedUntil, new Date().
 let tasks: Task[] = Array.isArray(saved.tasks) ? saved.tasks.filter((t: any) => t && typeof t.id === 'string' && typeof t.text === 'string' && t.text.length <= 160).slice(0, 100).map((t: any) => ({ ...t, done: !!t.done })) : [];
 let room: RoomId = isRoomId(saved.room) ? saved.room : 'sunset';
 let day = today(), hour12 = saved.hour12 !== false, sound: SoundKind | null = null, reactionUntil = 0, reactionFrame = 0, catMessage = '', toastTimer: ReturnType<typeof setTimeout> | undefined, playTimer: ReturnType<typeof setTimeout> | undefined;
-let activityOffset = 0, previewActivity = false, sharedGuest=!!saved.sharedGuest, sharedRoom=!!saved.sharedRoom, sharedReady=!saved.sharedRoom;
+let activityOffset = 0, previewActivity = false, sharedGuest=!!saved.sharedGuest, sharedRoom=!!saved.sharedRoom, sharedReady=!saved.sharedGuest; // only a page that was following a host waits for the room before its timer works
 let lineOffset = Math.floor(Math.random() * 100);
 const studyLabels = ['doing the homework. finally.', 'trying to finish this chapter', 'studying with headphones', 'hoping for an easy question', 'last-minute revision', 'a very small student'];
 function toast(message: string) { $('#toast').textContent = message; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 3500); }
@@ -62,10 +65,8 @@ function renderCat() {
   const activity = studyActivity(elapsed, activityOffset + (sound ? 2 : 0));
   const encouragement = Math.floor(elapsed / 45) % 2 === 1;
   const sprite=companionFrame({...catStyle,studying,listening:!!sound,resting:phase!=='focus',temporary,reaction:reactionFrame,activity});
-  const frame=sprite.frame;
-  $('#cat').style.backgroundImage = `url('assets/${sprite.asset}')`;
-  $('#cat').style.clipPath = CATS[catStyle.catId].hasActivitySheets ? 'none' : sprite.original ? !studying && frame === 4 ? 'inset(0 9% 0 0)' : 'none' : !sprite.accessory&&frame===4 ? 'polygon(15% 0,100% 0,100% 100%,0 100%,0 65%,15% 65%)' : 'inset(0 3% 0 3%)';
-  $('#cat').style.backgroundPosition = `${(frame % 3) * 50}% ${Math.floor(frame / 3) * 100}%`;
+  paintSprite($('#cat'), catStyle.catId, sprite, studying);
+  friends.render();
   $('#cat').classList.toggle('listening', !!sound && !temporary);
   $('#cat-state').textContent = temporary ? 'a happy little cat' : studying ? studyLabels[activity] : sound ? 'in a world of music' : phase !== 'focus' ? 'resting those little paws' : 'your study buddy';
   const lineIndex = lineOffset + Math.floor((studying ? elapsed : Date.now() / 1000) / 45);
@@ -320,8 +321,9 @@ window.addEventListener('study-shared-timer', event => {
   if (!state || !PHASES.includes(state.phase) || !Number.isInteger(state.seconds) || state.seconds < 0 || state.seconds > 10800) return;
   account(Date.now());const shared=state.durations;if(shared&&PHASES.every(p=>validMinutes(shared[p])))Object.assign(durations,shared);phase = state.phase; seconds = state.seconds; deadline = state.running && seconds > 0 ? state.deadline||Date.now()+seconds*1000 : null; accountedUntil = Date.now(); save(); renderTimer();
 });
-window.addEventListener('study-shared-mode', event => {const wasGuest=sharedGuest;sharedGuest=!!event.detail;if(wasGuest&&!sharedGuest){account(Date.now());deadline=null;}for (const button of [$<HTMLButtonElement>('#start'),$<HTMLButtonElement>('#reset'),$<HTMLButtonElement>('#settings-open'),...all<HTMLButtonElement>('[data-phase]')]) button.disabled=sharedGuest;save();renderTimer();});
-window.addEventListener('study-shared-active',event=>{if(sharedRoom&&!event.detail){account(Date.now());deadline=null;}sharedRoom=!!event.detail;sharedReady=true;save();});
+// When you stop following a host (or leave the room), the countdown keeps going as your own timer.
+window.addEventListener('study-shared-mode', event => {const wasGuest=sharedGuest;sharedGuest=!!event.detail;if(wasGuest&&!sharedGuest)account(Date.now());for (const button of [$<HTMLButtonElement>('#start'),$<HTMLButtonElement>('#reset'),$<HTMLButtonElement>('#settings-open'),...all<HTMLButtonElement>('[data-phase]')]) button.disabled=sharedGuest;save();renderTimer();});
+window.addEventListener('study-shared-active',event=>{sharedRoom=!!event.detail;sharedReady=true;save();});
 window.addEventListener('study-snapshot-request', () => window.dispatchEvent(new CustomEvent('study-snapshot', {detail:{room,durations:{...durations},kittenName,phase,seconds,deadline}})));
 // shortcut: tasks and preferences are saved on this browser only; add accounts when cross-device sync is required.
 renderPlayer(); setRoom(room, false); renderTasks(); renderTimer(); tick(); installStudyFlow(room); setInterval(tick, 1000);

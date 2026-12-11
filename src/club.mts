@@ -5,6 +5,7 @@ import {CATS,OUTFITS,normalizeStyle,wardrobeFrame} from './companions.mjs';
 import {SCENES} from './room-flow.mjs';
 import {authErrorText,loginAndRefresh} from './sign-in-flow.mjs';
 import {inviteCode,sharedTimerState} from './shared-room.mjs';
+import {roomMembers} from './room-friends.mjs';
 import {$,all} from './dom.mjs';
 import {MIX_KINDS,type MixKind} from './club-audio.mjs';
 import type {FirebaseSession} from './firebase-session.mjs';
@@ -16,7 +17,7 @@ interface SavedRoom extends Room {id: string; style: CatStyle; mix: Mix}
 interface ClubData {style: CatStyle; rooms: SavedRoom[]; history: FocusRow[]; goal: number; mix: Mix}
 interface ClientConfig {accountsReady?: boolean; roomsReady?: boolean; firebaseConfig?: object}
 interface Session {access_token?: string; user: {email: string | null}}
-interface Group {id: string; name: string; code: string; isHost: boolean; members: {name: string; host?: boolean}[]; expiresAt?: string | number; timerRevision?: number}
+interface Group {id: string; name: string; code: string; mode: 'own' | 'host'; isHost: boolean; members: {name: string; host?: boolean; you?: boolean; away?: boolean}[]; expiresAt?: string | number; timerRevision?: number}
 class ApiError extends Error {status?: number; code?: string}
 async function startClub(){
 const releaseRequest=fetch('/api/study?action=config',{signal:AbortSignal.timeout(12000)}).then(async response=>{if(!response.ok)throw Error('Connection unavailable');return response.json();}).catch(()=>null);
@@ -140,34 +141,53 @@ $('#club-sync').addEventListener('click',async()=>{if(!session)return signIn();i
 const restore=document.createElement('button');restore.className='club-secondary';restore.textContent='Restore account backup';$('#club-sync').after(restore);restore.addEventListener('click',async()=>{if(!session)return signIn();try{const value=await api('state');if(!value.data)return message('No account backup yet. Save this device’s setup first.');if(!confirm('Replace this device’s cat club setup and journal with your account backup?'))return;data=value.data;data.style=normalizeStyle(data.style);persist();$<HTMLInputElement>('#club-cat-id').value=data.style.catId;$<HTMLInputElement>('#club-outfit').value=data.style.outfit;$<HTMLInputElement>('#club-goal').value=String(data.goal);updateAccess();message('Your account backup is restored.');}catch(e){message(e.message);}});
 function groupStatus(text: string){$('#club-group-status').textContent=text;}
 function roomControls(){for(const id of ['create','join','reconnect','leave','publish'])$<HTMLButtonElement>('#club-group-'+id).disabled=groupBusy||!roomReady||!config.roomsReady;}
-function scheduleRoomPoll(){clearTimeout(pollTimer);if(group&&!document.hidden)pollTimer=setTimeout(pollRoom,groupFailures?Math.min(30000,5000*2**groupFailures):5000);}
+// A hidden tab keeps polling every 30 seconds, so friends still see your kitten at the desk while you study in another tab.
+function scheduleRoomPoll(){clearTimeout(pollTimer);if(group)pollTimer=setTimeout(pollRoom,groupFailures?Math.min(30000,5000*2**groupFailures):document.hidden?30000:5000);}
 function renderGroup(value: Group | null,restoreTimer=false){
- const changed=group?.id!==value?.id;group=value;if(changed)groupRevision=-1;
- window.dispatchEvent(new CustomEvent('study-shared-active',{detail:!!value}));window.dispatchEvent(new CustomEvent('study-shared-mode',{detail:!!value&&!value.isHost}));
+ if(value)value.mode=value.mode==='host'?'host':'own';
+ const changed=group?.id!==value?.id,wasFollowing=following();group=value;if(changed)groupRevision=-1;
+ // Back on your own timer after following the host: tell the room where your countdown is now.
+ if(value&&!changed&&wasFollowing&&!following())setTimeout(()=>publishRoomTimer(true),0);
+ window.dispatchEvent(new CustomEvent('study-shared-active',{detail:!!value}));window.dispatchEvent(new CustomEvent('study-shared-mode',{detail:following()}));
+ window.dispatchEvent(new CustomEvent('study-room-friends',{detail:value?{name:value.name,mode:value.mode,members:roomMembers(value)}:null}));
  $('#club-group-setup').hidden=!!value;$('#club-group-active').hidden=!value;
  if(!value){clearTimeout(pollTimer);groupRevision=-1;return;}
- $('#club-group-title').textContent=value.name;$('#club-group-members').textContent=`${value.members.length}/6 · `+value.members.map(m=>m.name+(m.host?' (host)':'')).join(' · ');
+ $('#club-group-title').textContent=value.name;$('#club-group-members').textContent=`${value.members.length}/6 · `+value.members.map(m=>m.name+(m.you?' (you)':m.host?' (host)':'')+(m.away?' · away':'')).join(' · ');
  $<HTMLInputElement>('#club-group-code').value=location.origin+'/#room='+value.code;
- $('#club-group-role').textContent=value.isHost?'You’re the host. Use the main timer to start, pause, or change the study rhythm. Your friends follow automatically.':'Your host controls the timer. Your tasks, cat, music, and scenery stay your own.';
+ $('#club-group-role').textContent=value.mode==='host'?value.isHost?'Everyone follows your timer. Start, pause, or change the rhythm and your friends follow.':'Your host is leading one shared timer. Your tasks, cat, music, and scenery stay your own.':'Everyone runs their own timer. Your friends’ kittens show their countdowns beside yours.';
+ const follow=$<HTMLInputElement>('#club-group-follow');follow.checked=value.mode==='host';$('#club-group-follow-row').hidden=!value.isHost;
  $('#club-group-expiry').textContent=value.expiresAt?'Room ends '+new Date(value.expiresAt).toLocaleString()+'. Keep this link private.':'Keep this link private.';
- $('#club-group-publish').hidden=!value.isHost;$('#club-group-leave').textContent=value.isHost?'End room for everyone':'Leave room';
- if((restoreTimer||!value.isHost)&&(restoreTimer||Number(value.timerRevision)>groupRevision)){
+ $('#club-group-publish').hidden=!(value.isHost&&value.mode==='host');$('#club-group-leave').textContent=value.isHost?'End room for everyone':'Leave room';
+ // Only a room that follows the host moves this page's timer; in 'own' mode your timer is never overwritten.
+ if(value.mode==='host'&&(restoreTimer||!value.isHost)&&(restoreTimer||Number(value.timerRevision)>groupRevision)){
   const state=sharedTimerState(value);if(state)window.dispatchEvent(new CustomEvent('study-shared-timer',{detail:state}));
  }
  groupRevision=Math.max(groupRevision,value.timerRevision||0);groupFailures=0;scheduleRoomPoll();
 }
 async function pollRoom(){
- if(!group||groupBusy||groupPolling||document.hidden)return scheduleRoomPoll();const id=group.id;groupPolling=true;
- try{const value=await api('group',{id,operation:'read'});if(group?.id!==id)return;renderGroup(value);groupStatus('Connected · timer and members update automatically.');}
+ if(!group||groupBusy||groupPolling)return scheduleRoomPoll();const id=group.id;groupPolling=true;
+ try{const value=await api('group',{id,operation:'read',...myKitten()});if(group?.id!==id)return;renderGroup(value);groupStatus('Connected · timer and members update automatically.');}
  catch(error){if(group?.id!==id)return;if([403,404].includes(error.status)){renderGroup(null);groupStatus(error.status===404?'This room ended or expired. You can create or join another.':error.message);}else{groupFailures++;groupStatus(error.status===401?'Sign in again, then reconnect to your room.':'Connection interrupted. Retrying automatically; your room is kept.');if(error.status===401)clearTimeout(pollTimer);else scheduleRoomPoll();}}
  finally{groupPolling=false;}
 }
 async function restoreGroup(){
  if(!roomReady||groupBusy||!session||!config.roomsReady)return;groupBusy=true;roomControls();groupStatus('Reconnecting to your study room…');
- try{const value=await api('group',{operation:'current'});renderGroup(value,true);groupStatus(value?'Reconnected. Your study room and timer are ready.':'No active room yet. Create one or paste a friend’s invitation.');}
- catch(error){groupStatus('Could not reconnect. '+error.message);if(group)scheduleRoomPoll();}
+ try{const value=await api('group',{operation:'current'});renderGroup(value,true);groupStatus(value?'Reconnected. Your study room and timer are ready.':'No active room yet. Create one or paste a friend’s invitation.');if(value&&myTimerStale(value))publishRoomTimer(true);}
+ catch(error){groupStatus('Could not reconnect. '+error.message);if(group)scheduleRoomPoll();else renderGroup(null);}
  finally{groupBusy=false;roomControls();}
 }
+// A guest in a room that follows the host: their own timer controls are locked.
+function following(){return !!group&&group.mode==='host'&&!group.isHost;}
+// Whether the timer the room has for you is out of date, such as after a refresh or time offline.
+function myTimerStale(value: Group){
+ if(value.mode==='host'&&!value.isHost)return false;
+ const mine=roomMembers(value).find(m=>m.you)?.timer,s=getSnapshot();
+ if(!mine)return true;
+ const left=s.deadline?Math.max(0,Math.ceil((s.deadline-Date.now())/1000)):s.seconds,theirs=mine.deadline!==null?Math.max(0,Math.ceil((mine.deadline-Date.now())/1000)):mine.seconds;
+ return mine.phase!==s.phase||mine.running!==!!s.deadline||Math.abs(theirs-left)>3;
+}
+// What friends see of you in a room: your kitten's name and look.
+function myKitten(){return {nameTag:getSnapshot().kittenName,cat:normalizeStyle(data.style)};}
 async function startGroup(operation: 'create' | 'join'){
  if(groupBusy)return;
  if(!session){pendingRoom=true;signIn();return;}
@@ -178,17 +198,18 @@ async function startGroup(operation: 'create' | 'join'){
  try{
   const existing=await api('group',{operation:'current'});
   if(existing&&(operation==='create'||existing.code!==code)){renderGroup(existing,true);groupStatus('Your existing room is restored. Leave it before joining a different room.');return;}
-  const value=await api('group',{operation,name:$<HTMLInputElement>('#club-group-name').value.trim()||'Our study desk',code,nameTag:getSnapshot().kittenName});renderGroup(value,operation==='join');pendingRoom=false;try{sessionStorage.removeItem('swc-room-invite');}catch{}
-  if(operation==='create')await publishRoomTimer();
-  groupStatus(operation==='create'?'Room ready. Copy the invite link, then start the main timer.':'You’re in. Your timer follows the host.');
+  const value=await api('group',{operation,name:$<HTMLInputElement>('#club-group-name').value.trim()||'Our study desk',code,...myKitten()});renderGroup(value,operation==='join');pendingRoom=false;try{sessionStorage.removeItem('swc-room-invite');}catch{}
+  if(myTimerStale(value))await publishRoomTimer(true);
+  groupStatus(operation==='create'?'Room ready. Copy the invite link and send it to your friends.':value.mode==='host'?'You’re in. Your timer follows the host.':'You’re in. Your timer is your own, and your friends can see it.');
  }catch(error){groupStatus(error.message);}
  finally{groupBusy=false;roomControls();}
 }
 let publishingTimer=false,timerQueued=false;
-async function publishRoomTimer(){
- if(!group?.isHost)return;if(publishingTimer){timerQueued=true;return;}publishingTimer=true;const id=group.id;
- try{do{timerQueued=false;const s=getSnapshot(),timer={phase:s.phase,seconds:s.deadline?Math.max(0,Math.ceil((s.deadline-Date.now())/1000)):s.seconds,running:!!s.deadline,durations:s.durations};const value=await api('group',{operation:'timer',id,timer});if(group?.id!==id)return;renderGroup(value);groupStatus('Timer shared. Friends follow your start, pause, and break changes.');}while(timerQueued&&group?.id===id);}
- catch(error){groupStatus('Timer could not sync. Tap Share current timer to retry. '+error.message);return false;}
+// Shares this page's timer with the room: your own timer, or the room's when you're the host it follows.
+async function publishRoomTimer(quiet=false){
+ if(!group||following())return;if(publishingTimer){timerQueued=true;return;}publishingTimer=true;const id=group.id;
+ try{do{timerQueued=false;const s=getSnapshot(),timer={phase:s.phase,seconds:s.deadline?Math.max(0,Math.ceil((s.deadline-Date.now())/1000)):s.seconds,running:!!s.deadline,durations:s.durations};const value=await api('group',{operation:'timer',id,timer});if(group?.id!==id)return;renderGroup(value);if(!quiet&&value.mode==='host')groupStatus('Timer shared. Friends follow your start, pause, and break changes.');}while(timerQueued&&group?.id===id);}
+ catch(error){groupStatus(error.code==='FOLLOWING_HOST'?'Your host is leading the timer right now.':'Your timer could not reach the room. It will try again when you start or pause. '+error.message);return false;}
  finally{publishingTimer=false;}
 }
 $('#club-group-account').addEventListener('click',()=>{pendingRoom=true;showAccount();});
@@ -196,8 +217,18 @@ $('#club-group-create').addEventListener('click',()=>startGroup('create'));
 $('#club-group-join').addEventListener('click',()=>startGroup('join'));
 $('#club-group-reconnect').addEventListener('click',restoreGroup);
 $('#club-group-publish').addEventListener('click',()=>{if(!groupBusy)publishRoomTimer();});
-for(const control of all('#start,#reset,[data-phase],#settings-form'))control.addEventListener(control.tagName==='FORM'?'submit':'click',()=>{if(group?.isHost)setTimeout(publishRoomTimer,0);});
-window.addEventListener('study-timer-change',publishRoomTimer);
+for(const control of all('#start,#reset,[data-phase],#settings-form'))control.addEventListener(control.tagName==='FORM'?'submit':'click',()=>{if(group)setTimeout(publishRoomTimer,0);});
+window.addEventListener('study-timer-change',()=>publishRoomTimer());
+$<HTMLInputElement>('#club-group-follow').addEventListener('change',async event=>{
+ const box=event.currentTarget as HTMLInputElement,mode=box.checked?'host':'own';if(!group?.isHost||groupBusy){box.checked=!box.checked;return;}
+ const id=group.id;groupBusy=true;roomControls();box.disabled=true;
+ try{
+  if(mode==='host')await publishRoomTimer(true);
+  const value=await api('group',{operation:'mode',id,mode});if(group?.id!==id)return;renderGroup(value);
+  groupStatus(mode==='host'?'Everyone now follows your timer.':'Everyone is back on their own timer.');
+ }catch(error){box.checked=!box.checked;groupStatus(error.message);}
+ finally{groupBusy=false;box.disabled=false;roomControls();}
+});
 $('#club-group-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($<HTMLInputElement>('#club-group-code').value);groupStatus('Invite link copied. Share it with your friends.');}catch{groupStatus('Copy the private invite link from the field above.');$<HTMLInputElement>('#club-group-code').select();}});
 $('#club-group-leave').addEventListener('click',async()=>{
  if(!group||groupBusy)return;if(group.isHost&&!confirm('End this study room for everyone? Friends will return to their own timers.'))return;
@@ -208,12 +239,13 @@ $('#club-group-leave').addEventListener('click',async()=>{
 });
 function readRoomInvitation(){let code=inviteCode(location.href);try{code=code||inviteCode(sessionStorage.getItem('swc-room-invite'));if(code)sessionStorage.setItem('swc-room-invite',code);}catch{}if(!code)return;$<HTMLInputElement>('#club-invite-code').value=code;history.replaceState(null,'',location.pathname+location.search);pendingRoom=true;showTool('together');}
 window.addEventListener('hashchange',readRoomInvitation);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(pollTimer);else if(group)restoreGroup();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&group)restoreGroup();});
 window.addEventListener('online',()=>{if(group)restoreGroup();});
 
 updateAccess();
 config=await releaseRequest||{};configLoaded=true;updateAccess();
-if(!config.accountsReady)return;
+// Without accounts there is no room to wait for, so the timer is unlocked.
+if(!config.accountsReady){renderGroup(null);return;}
 await prepareAuth();
 try{await refreshSession();updateAccess();}catch(error){report('account_refresh_failed',error);}
 roomReady=true;updateAccess();

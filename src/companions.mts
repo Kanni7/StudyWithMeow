@@ -31,3 +31,10 @@ export function companionFrame({catId='mochi',outfit='none',studying=false,liste
  const frame=resting?3:outfit==='cap'?4:outfit==='bow'?5:listening?2:studying?1:temporary&&reaction===4?3:0;
  return {asset:cat.asset,frame,original:false};
 }
+// Draws a sprite frame on a cat element: the same crop rules for your cat and for friends' cats in a shared room.
+export function paintSprite(element: HTMLElement, catId: CatId, sprite: Sprite, studying: boolean): void {
+ const frame=sprite.frame;
+ element.style.backgroundImage=`url('assets/${sprite.asset}')`;
+ element.style.clipPath=CATS[catId].hasActivitySheets?'none':sprite.original?!studying&&frame===4?'inset(0 9% 0 0)':'none':!sprite.accessory&&frame===4?'polygon(15% 0,100% 0,100% 100%,0 100%,0 65%,15% 65%)':'inset(0 3% 0 3%)';
+ element.style.backgroundPosition=`${(frame%3)*50}% ${Math.floor(frame/3)*100}%`;
+}
