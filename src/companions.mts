@@ -17,6 +17,9 @@ export function normalizeStyle(style: any): CatStyle {
 export function wardrobeFrame(style: unknown): Sprite {const {catId,outfit}=normalizeStyle(style),extra=OUTFITS[outfit].column;return {asset:extra===undefined?CATS[catId].asset:`cat-${catId}-wardrobe.webp`,frame:extra??(outfit==='cap'?4:outfit==='bow'?5:0),accessory:extra!==undefined};}
 export function companionFrame({catId='mochi',outfit='none',studying=false,listening=false,resting=false,reaction=0,temporary=false,activity=0}: Partial<CatStyle> & {studying?: boolean; listening?: boolean; resting?: boolean; reaction?: number; temporary?: boolean; activity?: number}): Sprite {
  const cat=CATS[catId]||CATS.mochi;
+ // A reaction (pet, ball, treat, task done…) wins over any outfit for the kittens that have a reaction sheet.
+ if(temporary&&cat.hasActivitySheets)return {asset:`cat-${catId}-reactions.webp`,frame:reaction};
+ if(temporary&&catId==='mochi')return {asset:'mochi.webp',frame:reaction,original:true};
  const dressed=wardrobeFrame({catId,outfit});
  if(dressed.accessory&&!resting)return {...dressed,frame:dressed.frame+(studying?3:0),original:false};
  if (cat.hasActivitySheets && outfit === 'none') {
