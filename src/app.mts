@@ -141,12 +141,17 @@ $('#next-cat').addEventListener('click', () => {
 });
 function play() { if (deadline && phase === 'focus') return toast(`${kittenName} is studying. Save the ball for your break.`); clearTimeout(playTimer); react(3, catLine('ball'), 6500); $('.companion-panel').classList.add('playing'); playTimer = setTimeout(() => $('.companion-panel').classList.remove('playing'), 6500); }
 $('#play').addEventListener('click', play); $('#ball').addEventListener('click', play);
-const backgrounds: Record<RoomId, string> = {sunset:"url('assets/sunset.webp')",garden:"url('assets/garden.webp')",rain:"url('assets/rain.webp')",lavender:"url('assets/meadow.webp')",night:"url('assets/library.webp')",cream:"url('assets/coast.webp')"};
 function setRoom(value: RoomId, interaction = true) {
-  room = value; $('.wallpaper').style.backgroundImage = backgrounds[room]; document.body.classList.toggle('night-theme', room === 'night');
+  room = value; $('.wallpaper').style.backgroundImage = `url('assets/${SCENES[room].file}')`; document.body.classList.toggle('night-theme', room === 'night' || room === 'rainy-bookshop');
   if($('#room-current'))$('#room-current').textContent=SCENES[room].name;
   all('[data-room]').forEach(button => { button.classList.toggle('selected', button.dataset.room === room); button.setAttribute('aria-pressed', String(button.dataset.room === room)); });
-  if (interaction) { react(0, {sunset:'Ooh, peach skies. Let’s stay a while.',garden:'I think I saw a butterfly…',rain:'Rain outside. Warm little paws inside.',lavender:'This feels like a very soft dream.',night:'Just us and the night. One page at a time.',cream:'A fresh little room. A fresh little start.'}[room]); save(); }
+  if (interaction) { react(0, {sunset:'Ooh, peach skies. Let’s stay a while.',garden:'I think I saw a butterfly…',rain:'Rain outside. Warm little paws inside.',lavender:'This feels like a very soft dream.',night:'Just us and the night. One page at a time.',cream:'A fresh little room. A fresh little start.',
+    'wisteria-steps': 'One more step into the sunshine.',
+    'water-lily-hour': 'Do you think a frog lives here?',
+    'rainy-bookshop': 'You take the book. I get the armchair.',
+    'lantern-cove': 'The little lights are on for us.',
+    'after-the-rain': 'I can hear the creek from here.',
+  }[room]); save(); }
 }
 all('[data-room]').forEach(button => button.addEventListener('click', () => { setRoom(button.dataset.room as RoomId); const rooms = $<HTMLDialogElement>('#rooms'); if (rooms.open) rooms.close(); }));
 $('#rooms-open').addEventListener('click', () => $<HTMLDialogElement>('#rooms').showModal());

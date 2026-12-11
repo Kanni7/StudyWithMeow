@@ -1,6 +1,12 @@
 import {$} from "./dom.mjs";
 import type {RoomId} from "./membership.mjs";
-export const SCENES: Record<RoomId, {name: string; detail: string; file: string}>={sunset:{name:'Peach hour',detail:'Tulips & a sparkling lake',file:'sunset.webp'},garden:{name:'Secret garden',detail:'Sunbeams through the trees',file:'garden.webp'},rain:{name:'Rainy escape',detail:'A quiet road through the forest',file:'rain.webp'},lavender:{name:'Alpine morning',detail:'Wildflowers beside a mountain lake',file:'meadow.webp'},night:{name:'After-hours library',detail:'Lamplight, books & rain at the window',file:'library.webp'},cream:{name:'Coastal blossoms',detail:'Cherry trees beside the evening sea',file:'coast.webp'}};
+export const SCENES: Record<RoomId, {name: string; detail: string; file: string}>={sunset:{name:'Peach hour',detail:'Tulips & a sparkling lake',file:'sunset.webp'},garden:{name:'Secret garden',detail:'Sunbeams through the trees',file:'garden.webp'},rain:{name:'Rainy escape',detail:'A quiet road through the forest',file:'rain.webp'},lavender:{name:'Alpine morning',detail:'Wildflowers beside a mountain lake',file:'meadow.webp'},night:{name:'After-hours library',detail:'Lamplight, books & rain at the window',file:'library.webp'},cream:{name:'Coastal blossoms',detail:'Cherry trees beside the evening sea',file:'coast.webp'},
+  'wisteria-steps': {name: 'Wisteria steps', detail: 'Purple blossoms above a lakeside path', file: 'wisteria-steps.webp'},
+  'water-lily-hour': {name: 'Water lily hour', detail: 'Pink water lilies at sunset', file: 'water-lily-hour.webp'},
+  'rainy-bookshop': {name: 'Rainy bookshop', detail: 'Lamplight beside a rain-streaked window', file: 'rainy-bookshop.webp'},
+  'lantern-cove': {name: 'Lantern cove', detail: 'A lantern-lit pier on a lavender lake', file: 'lantern-cove.webp'},
+  'after-the-rain': {name: 'After the rain', detail: 'Wet stepping stones beside a fern-lined creek', file: 'after-the-rain.webp'},
+};
 export function installStudyFlow(room: RoomId): void{
 
  const care=document.createElement('details');care.className='cat-care-menu';
