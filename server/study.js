@@ -19,7 +19,7 @@ import {createRemoteJWKSet, jwtVerify} from 'jose';
 
 const CATS = ['mochi', 'luna', 'pip', 'peepee', 'coco'];
 const OUTFITS = ['none', 'cap', 'bow', 'scarf', 'beanie', 'flowers'];
-const ROOM_IDS = ['sunset', 'garden', 'rain', 'lavender', 'night', 'cream', 'wisteria-steps', 'water-lily-hour', 'rainy-bookshop', 'lantern-cove', 'after-the-rain'];
+const ROOM_IDS = ['sunset', 'garden', 'rain', 'lavender', 'night', 'cream', 'wisteria-steps', 'water-lily-hour', 'rainy-bookshop', 'lantern-cove', 'after-the-rain', 'palm-lake'];
 const MIX_KINDS = ['rain', 'cafe', 'fire', 'piano'];
 const MAX_BODY_CHARS = 512 * 1024;
 

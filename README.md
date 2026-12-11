@@ -30,7 +30,7 @@ Everything is free: there are no plans, subscriptions or payments.
 - **A cat companion**: Mochi studies with you while the timer runs and naps on your breaks. Pat, play ball, stretch together, or give a tiny treat. Rename your kitten to make them yours.
 - **Little intentions**: a task list where the current task appears under the countdown.
 - **Set the mood**: soft piano, rainfall and brown noise, all generated live with the Web Audio API (no audio files). You can also play your own music file or connect Spotify.
-- **Eleven wallpapers**: Peach hour, Secret garden, Rainy escape, Alpine morning, After-hours library, Coastal blossoms, Wisteria steps, Water lily hour, Rainy bookshop, Lantern cove and After the rain.
+- **Twelve wallpapers**: Peach hour, Secret garden, Rainy escape, Alpine morning, After-hours library, Coastal blossoms, Wisteria steps, Water lily hour, Rainy bookshop, Lantern cove, After the rain and Palm lake.
 - **Focus mode**: hides everything except the timer, the cat and a small music dock.
 - **Nothing to sign up for**: tasks, settings, your kitten's name and today's focus total are kept in your browser's `localStorage`.
 

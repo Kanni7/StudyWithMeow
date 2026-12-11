@@ -152,6 +152,7 @@ function setRoom(value: RoomId, interaction = true) {
     'rainy-bookshop': 'You take the book. I get the armchair.',
     'lantern-cove': 'The little lights are on for us.',
     'after-the-rain': 'I can hear the creek from here.',
+    'palm-lake': 'her view',
   }[room]); save(); }
 }
 all('[data-room]').forEach(button => button.addEventListener('click', () => { setRoom(button.dataset.room as RoomId); const rooms = $<HTMLDialogElement>('#rooms'); if (rooms.open) rooms.close(); }));

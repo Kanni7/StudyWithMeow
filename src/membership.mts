@@ -1,5 +1,5 @@
 import type {Durations} from './core.mjs';
-export const ROOM_IDS = ['sunset','garden','rain','lavender','night','cream', 'wisteria-steps', 'water-lily-hour', 'rainy-bookshop', 'lantern-cove', 'after-the-rain'] as const;
+export const ROOM_IDS = ['sunset','garden','rain','lavender','night','cream', 'wisteria-steps', 'water-lily-hour', 'rainy-bookshop', 'lantern-cove', 'after-the-rain', 'palm-lake'] as const;
 export type RoomId = typeof ROOM_IDS[number];
 export function isRoomId(value: unknown): value is RoomId { return ROOM_IDS.includes(value as RoomId); }
 export interface Room {name: string; room: RoomId; durations: Durations}

@@ -6,6 +6,7 @@ export const SCENES: Record<RoomId, {name: string; detail: string; file: string}
   'rainy-bookshop': {name: 'Rainy bookshop', detail: 'Lamplight beside a rain-streaked window', file: 'rainy-bookshop.webp'},
   'lantern-cove': {name: 'Lantern cove', detail: 'A lantern-lit pier on a lavender lake', file: 'lantern-cove.webp'},
   'after-the-rain': {name: 'After the rain', detail: 'Wet stepping stones beside a fern-lined creek', file: 'after-the-rain.webp'},
+  'palm-lake': {name: 'Palm lake', detail: 'Coconut palms over a cloudy blue lake', file: 'palm-lake.webp'},
 };
 export function installStudyFlow(room: RoomId): void{
 
