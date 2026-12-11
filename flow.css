@@ -23,3 +23,13 @@
 @keyframes friend-arrive{from{opacity:0;transform:translateY(18px) scale(.8)}}
 @media(min-width:1595px){.companion-panel.has-friends .cat-sprite{width:250px;height:250px}.friend-cat{flex-basis:150px}}
 @media(max-width:640px){.cat-stage{flex-wrap:wrap}.cat-stage-main{flex-basis:100%;order:-1}.companion-panel.has-friends .cat-sprite{width:200px;height:200px}.room-friends{flex:1 1 40%;margin-top:8px}.friend-cat,.room-friends>.friend-cat:nth-child(n){flex-basis:82px;min-width:50px;margin:0 -2px}.friend-name{margin-top:-6px;padding:3px 8px;font-size:9px}.friend-name small{display:none}.friend-clock{font-size:8px;padding:1px 5px;margin-top:2px}}
+/* Liked Songs has no cover image: give its placeholder a heart. */
+span.spotify-cover{display:grid;place-items:center}span.spotify-cover:before{content:'♥';font-size:18px;color:var(--accent)}
+/* Spotify dialog on night wallpapers: no cream highlights under light text. */
+.night-theme .spotify-list button:hover,.night-theme .spotify-list button:focus-visible{background:#ffffff1a}
+.night-theme .spotify-cover{background:#5a4b61}
+.night-theme .spotify-now{background:#463a4d}
+.night-theme .spotify-controls button{background:#ffffff14;border-color:#fff3;color:#f3e8e0}
+.night-theme .spotify-list{scrollbar-color:#ffffff40 transparent}
+/* The brown focus ring disappears on dark purple; use the night accent instead. */
+body.night-theme button:focus-visible,body.night-theme a:focus-visible,body.night-theme input:focus-visible{outline-color:#dab4ac}
