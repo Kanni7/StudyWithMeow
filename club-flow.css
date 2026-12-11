@@ -6,3 +6,20 @@
 #wardrobe-preview[data-outfit="cap"],.outfit-photo[data-outfit="cap"]{clip-path:polygon(15% 0,100% 0,100% 100%,0 100%,0 65%,15% 65%)}.club-button[hidden],[data-club-tab][hidden]{display:none!important}.wardrobe-options .outfit-picker>button>span:nth-child(2){display:block;font-size:10px;margin-top:4px;color:#72583e}#club-manage button{margin:6px 8px 6px 0}#club-member-details{overflow-wrap:anywhere}
 .club-panel .room-follow{display:flex;align-items:flex-start;gap:12px;margin:14px 0 4px;padding:14px 16px;border:1px solid #d4c1a655;border-radius:14px;background:#fffaf2;cursor:pointer}.club-panel .room-follow[hidden]{display:none}#club-group-active .room-follow input{width:20px;height:20px;margin:1px 0 0;flex:0 0 auto;accent-color:#84583f;cursor:pointer}.room-follow strong{display:block;font-size:13px;font-weight:600}.room-follow small{display:block;font-size:11px;color:#8a7255;margin-top:3px;line-height:1.5}
 .night-theme .club-panel .room-follow{background:#463a4d;border-color:#fff2}.night-theme .room-follow small{color:#d5c7d5}
+/* Night wallpapers (After-hours library, Rainy bookshop): the My desk dialogs follow the dark theme like the desk's own dialogs. */
+.night-theme .club-dialog{background:#3a3040;color:#f3e8e0;border-color:#fff2}
+.night-theme .club-dialog .eyebrow,.night-theme .desk-menu>button>span{color:#dab4ac}
+.night-theme .club-dialog .club-note,.night-theme .together-forms label,.night-theme .wardrobe-showcase>p,.night-theme .picker-label,.night-theme .kitten-picker small,.night-theme .outfit-picker>button>span:last-child,.night-theme .wardrobe-options .outfit-picker>button>span:nth-child(2),.night-theme .desk-menu small,.night-theme .saved-space-card small,.night-theme .saved-space-remove,.night-theme .spaces-empty,.night-theme .sound-drawer output{color:#d5c7d5}
+.night-theme #club-group-status{color:#f3c9b5}
+.night-theme .club-dialog .club-secondary,.night-theme .club-dialog .club-tabs button,.night-theme .club-dialog .club-button{background:#ffffff14;border-color:#fff3;color:#f3e8e0}
+.night-theme .club-dialog .club-secondary:hover,.night-theme .club-dialog .club-button:hover{background:#ffffff24}
+.night-theme .club-dialog .club-tabs button[aria-selected=true]{background:#ead4c9;color:#3a3040}
+.night-theme .club-dialog input:not([type=range]):not([type=checkbox]),.night-theme .club-dialog select{background:#463a4d;border-color:#fff2;color:#f3e8e0}
+.night-theme .club-dialog input::placeholder{color:#c9b9c9;opacity:.75}
+.night-theme .club-room-item,.night-theme .saved-space-card,.night-theme .club-invite{background:#463a4d;border-color:#fff2;color:#f3e8e0}
+.night-theme .kitten-picker>button,.night-theme .outfit-picker>button{background:#ffffff0d;border-color:#fff2;color:#f3e8e0}
+.night-theme .kitten-picker>button[aria-pressed=true],.night-theme .outfit-picker>button[aria-pressed=true]{background:#ffffff1f;border-color:#dab4ac;box-shadow:0 0 0 1px #dab4ac55}
+.night-theme .club-dialog .club-danger{color:#f4a9a0}
+.night-theme .club-dialog .club-text-link:hover{color:#fff}
+.night-theme .club-dialog .room-follow input{accent-color:#dab4ac}
+.night-theme .club-subject input{background:#ffffff14;color:#f3e8e0}
